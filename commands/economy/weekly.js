@@ -5,43 +5,56 @@ module.exports = {
     name: 'weekly',
     aliases: ['tuan', 'week'],
     cooldown: 5,
-    description: ' Nhn thng h�ng tun (7 ng�y/ln)',
+    description: '🎁 Nhận thưởng hàng tuần (7 ngày/lần)',
     examples: ['weekly'],
-    
+
     async execute(message, args, client) {
         const userId = message.author.id;
         const user = db.getUser(userId);
-        
+
         const lastWeekly = user.last_weekly ? new Date(user.last_weekly) : null;
         const now = new Date();
         const cooldownTime = 7 * 24 * 60 * 60 * 1000;
-        
+
+        // Còn trong cooldown
         if (lastWeekly && (now - lastWeekly) < cooldownTime) {
             const remaining = cooldownTime - (now - lastWeekly);
             const days = Math.floor(remaining / (24 * 60 * 60 * 1000));
             const hours = Math.floor((remaining % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-            return message.reply(` Bn � nhn thng tun ri! Quay li sau **${days} ng�y ${hours} gi**.`);
+            const minutes = Math.floor((remaining % (60 * 60 * 1000)) / (60 * 1000));
+
+            const embed = new EmbedBuilder()
+                .setTitle('⚠️ ĐÃ NHẬN THƯỞNG TUẦN NÀY!')
+                .setDescription(`Bạn đã nhận thưởng tuần này rồi!\nHãy quay lại sau **${days} ngày ${hours} giờ ${minutes} phút**.`)
+                .setColor('#ff9900')
+                .setThumbnail('https://media.tenor.com/SxJf8n0kV9gAAAAAC/weekly-reward.gif')
+                .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() });
+
+            return message.reply({ embeds: [embed] });
         }
-        
+
+        // Tính thưởng ngẫu nhiên 5,000 - 20,000 xu
         const amount = Math.floor(Math.random() * 15001) + 5000;
-        
         const newBalance = (user.balance || 1000) + amount;
+
         db.updateUser(userId, {
             balance: newBalance,
             last_weekly: now.toISOString()
         });
-        
+
         const embed = new EmbedBuilder()
-            .setTitle(' THNG H�NG TUN')
-            .setDescription(` Ch�c mng! Bn nhn c **${amount.toLocaleString()}** xu!`)
+            .setTitle('🎁 THƯỞNG HÀNG TUẦN')
+            .setDescription(`Chúc mừng! Bạn nhận được **${amount.toLocaleString()}** xu!`)
             .setColor('#ffd700')
             .setThumbnail('https://media.tenor.com/SxJf8n0kV9gAAAAAC/weekly-reward.gif')
             .addFields(
-                { name: ' S d mi', value: `${newBalance.toLocaleString()} xu`, inline: false }
+                { name: '🎁 Nhận được', value: `**+${amount.toLocaleString()}** xu`, inline: true },
+                { name: '💳 Số dư mới', value: `**${newBalance.toLocaleString()}** xu`, inline: true },
+                { name: '⏰ Cooldown', value: '**7 ngày**', inline: true }
             )
-            .setFooter({ text: `${message.author.username} � Hn gp li tun sau!`, iconURL: message.author.displayAvatarURL() })
+            .setFooter({ text: `${message.author.username} • Hẹn gặp lại tuần sau!`, iconURL: message.author.displayAvatarURL() })
             .setTimestamp();
-        
+
         await message.reply({ embeds: [embed] });
     }
 };
