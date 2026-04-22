@@ -1,0 +1,16 @@
+{
+  "name": "hyui-casino",
+  "version": "1.0.0",
+  "description": "Discord Casino Bot with many games using JSON database",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "deploy": "node deploy-commands.js"
+  },
+  "dependencies": {
+    "@discordjs/rest": "^2.0.0",
+    "discord-api-types": "^0.37.0",
+    "discord.js": "^14.14.1",
+    "node-cron": "^4.2.1"
+  }
+}
