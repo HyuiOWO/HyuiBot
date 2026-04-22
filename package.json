@@ -1,16 +1,31 @@
 {
   "name": "hyui-casino",
-  "version": "1.0.0",
-  "description": "Discord Casino Bot with many games using JSON database",
+  "version": "2.0.0",
+  "description": "Discord Casino Bot with farming, quests, levels, and dragon balls",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "deploy": "node deploy-commands.js"
+    "deploy": "node deploy-commands.js",
+    "dev": "nodemon index.js"
   },
   "dependencies": {
     "@discordjs/rest": "^2.0.0",
     "discord-api-types": "^0.37.0",
     "discord.js": "^14.14.1",
-    "node-cron": "^4.2.1"
-  }
+    "node-cron": "^3.0.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  },
+  "keywords": [
+    "discord",
+    "bot",
+    "casino",
+    "farming",
+    "quest",
+    "leveling",
+    "dragon-ball"
+  ],
+  "author": "Hyui",
+  "license": "MIT"
 }
