@@ -6,6 +6,9 @@ const levelManager = require('./utils/levelManager');
 const chatLogger = require('./utils/chatLogger');
 const dailyReset = require('./utils/dailyReset');
 
+// 👉 KHỞI ĐỘNG WEB SERVER (Cho Render)
+require('./server.js');
+
 const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
@@ -78,16 +81,16 @@ client.once('ready', () => {
     
     client.user.setActivity(`${client.prefix} help | Casino`, { type: 'PLAYING' });
     
-    // 👉 KHỞI ĐỘNG DAILY RESET (Bảng xếp hạng chat lúc 00:00)
+    // Khởi động daily reset (23:00 VN)
     dailyReset.initDailyReset(client);
-    console.log(`[INFO] Daily reset scheduler đã khởi động (23h00VN)`);
+    console.log(`[INFO] Daily reset scheduler đã khởi động (23:00 VN)`);
 });
 
 // Message handler
 client.on('messageCreate', async (message) => {
     if (message.author.bot) return;
     
-    // 👉 LOG CHAT (cho bảng xếp hạng người nhiều chuyện)
+    // Log chat
     chatLogger.logChat(
         message.author.id,
         message.author.username,
@@ -97,13 +100,13 @@ client.on('messageCreate', async (message) => {
         message.guild?.name
     );
     
-    // 👉 THÊM XP KHI CHAT THƯỜNG (cooldown 30 giây)
+    // Thêm XP khi chat thường
     const userId = message.author.id;
     const userLevel = levelManager.getUserLevel(userId);
     const lastChat = userLevel.lastChat ? new Date(userLevel.lastChat) : null;
     const now = new Date();
     
-    if (!lastChat || (now - lastChat) > 5000) {
+    if (!lastChat || (now - lastChat) > 30000) {
         const result = levelManager.addXp(userId, levelManager.XP_CONFIG.CHAT_XP, client);
         
         if (result.leveledUp) {
@@ -139,7 +142,6 @@ client.on('messageCreate', async (message) => {
     const command = client.commands.get(commandName);
     if (!command) return;
     
-    // LOG COMMAND
     logger.logCommand(message, commandName, args, usedPrefix);
     
     // Cooldown check
@@ -164,7 +166,7 @@ client.on('messageCreate', async (message) => {
     try {
         await command.execute(message, args, client);
         
-        // 👉 THÊM XP KHI DÙNG LỆNH BOT
+        // Thêm XP khi dùng lệnh
         const cmdResult = levelManager.addXp(userId, levelManager.XP_CONFIG.COMMAND_XP, client);
         
         if (cmdResult.leveledUp) {
