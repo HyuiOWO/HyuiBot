@@ -1,0 +1,207 @@
+{
+  "889729521476050994": {
+    "lastReset": "2026-04-22",
+    "daily": {
+      "slots_5": 5,
+      "bet_5000": 10000,
+      "win_1000": 40000
+    },
+    "weekly": {
+      "play_100": 49,
+      "win_10000": 12000,
+      "daily_7": 2
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "win_1000",
+        "slots_5"
+      ],
+      "weekly": [
+        "win_10000"
+      ]
+    },
+    "weeklyReset": false,
+    "claimed": {
+      "daily": [
+        "bet_5000",
+        "win_1000",
+        "slots_5",
+        "rob_1"
+      ],
+      "weekly": []
+    }
+  },
+  "1257173256633319498": {
+    "lastReset": "2026-04-21",
+    "daily": {
+      "rob_1": 1,
+      "slots_5": 4,
+      "bet_5000": 3053,
+      "win_1000": 2396
+    },
+    "weekly": {
+      "daily_7": 2,
+      "play_100": 10,
+      "win_10000": 3542
+    },
+    "completed": {
+      "daily": [
+        "rob_1",
+        "win_1000"
+      ],
+      "weekly": []
+    },
+    "weeklyReset": false
+  },
+  "1382374394076069960": {
+    "lastReset": "2026-04-20",
+    "daily": {},
+    "weekly": {
+      "daily_7": 1
+    },
+    "completed": {
+      "daily": [],
+      "weekly": []
+    },
+    "weeklyReset": true
+  },
+  "1351492044433920050": {
+    "lastReset": "2026-04-21",
+    "daily": {
+      "bet_5000": 17056,
+      "win_1000": 28112
+    },
+    "weekly": {
+      "daily_7": 1,
+      "play_100": 4,
+      "win_10000": 32112
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "win_1000"
+      ],
+      "weekly": [
+        "win_10000"
+      ]
+    },
+    "weeklyReset": false
+  },
+  "1142343296425934920": {
+    "lastReset": "2026-04-21",
+    "daily": {
+      "bet_5000": 7500,
+      "win_1000": 15000
+    },
+    "weekly": {
+      "play_100": 7,
+      "win_10000": 24080
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "win_1000"
+      ],
+      "weekly": [
+        "win_10000"
+      ]
+    },
+    "weeklyReset": false
+  },
+  "1486014308151202034": {
+    "lastReset": "2026-04-22",
+    "daily": {
+      "slots_5": 2,
+      "bet_5000": 13909,
+      "win_1000": 27818
+    },
+    "weekly": {
+      "daily_7": 3,
+      "play_100": 28,
+      "win_10000": 25488
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "win_1000"
+      ],
+      "weekly": [
+        "win_10000"
+      ]
+    },
+    "weeklyReset": false
+  },
+  "1352209005338169394": {
+    "lastReset": "2026-04-21",
+    "daily": {
+      "slots_5": 5,
+      "bet_5000": 30000,
+      "win_1000": 24000
+    },
+    "weekly": {
+      "play_100": 7,
+      "win_10000": 24000
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "slots_5",
+        "win_1000"
+      ],
+      "weekly": [
+        "win_10000"
+      ]
+    },
+    "weeklyReset": false
+  },
+  "1225069741618757666": {
+    "lastReset": "2026-04-22",
+    "daily": {
+      "slots_5": 5,
+      "bet_5000": 20067,
+      "win_1000": 17000,
+      "rob_1": 1
+    },
+    "weekly": {
+      "play_100": 100,
+      "win_10000": 12810,
+      "daily_7": 2
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "win_1000",
+        "slots_5",
+        "rob_1"
+      ],
+      "weekly": [
+        "win_10000",
+        "play_100"
+      ]
+    },
+    "weeklyReset": false
+  },
+  "1146763208011546687": {
+    "lastReset": "2026-04-21",
+    "daily": {
+      "slots_5": 1,
+      "bet_5000": 50000,
+      "win_1000": 125000
+    },
+    "weekly": {
+      "play_100": 1,
+      "win_10000": 125000
+    },
+    "completed": {
+      "daily": [
+        "bet_5000",
+        "win_1000"
+      ],
+      "weekly": [
+        "win_10000"
+      ]
+    },
+    "weeklyReset": false
+  }
+}

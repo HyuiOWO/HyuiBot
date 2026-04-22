@@ -1,0 +1,61 @@
+{
+  "lastReset": 1776774262619,
+  "items": {
+    "carrot": {
+      "quantity": 7,
+      "maxQuantity": 7
+    },
+    "potato": {
+      "quantity": 10,
+      "maxQuantity": 10
+    },
+    "tomato": {
+      "quantity": 9,
+      "maxQuantity": 9
+    },
+    "corn": {
+      "quantity": 9,
+      "maxQuantity": 9
+    },
+    "wheat": {
+      "quantity": 7,
+      "maxQuantity": 7
+    },
+    "strawberry": {
+      "quantity": 2,
+      "maxQuantity": 2
+    },
+    "pumpkin": {
+      "quantity": 3,
+      "maxQuantity": 3
+    },
+    "watermelon": {
+      "quantity": 8,
+      "maxQuantity": 8
+    },
+    "rose": {
+      "quantity": 9,
+      "maxQuantity": 9
+    },
+    "sunflower": {
+      "quantity": 5,
+      "maxQuantity": 5
+    },
+    "tulip": {
+      "quantity": 5,
+      "maxQuantity": 5
+    },
+    "lotus": {
+      "quantity": 5,
+      "maxQuantity": 5
+    },
+    "lavender": {
+      "quantity": 8,
+      "maxQuantity": 8
+    },
+    "cherryblossom": {
+      "quantity": 3,
+      "maxQuantity": 3
+    }
+  }
+}

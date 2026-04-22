@@ -1,0 +1,360 @@
+{
+  "889729521476050994": {
+    "slots": 10,
+    "maxSlots": 10,
+    "inventory": {
+      "seeds": {
+        "pumpkin": 4
+      },
+      "products": {},
+      "watering_cans": 15
+    },
+    "plots": {
+      "1": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202412,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 22,
+        "mutations": [
+          "moonlight"
+        ],
+        "displayName": "Ánh Trăng 🎃 Bí Ngô"
+      },
+      "2": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202424,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 18,
+        "mutations": [
+          "silver",
+          "moonlight"
+        ],
+        "displayName": "Ánh Trăng Bạc 🎃 Bí Ngô"
+      },
+      "3": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202437,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 19,
+        "mutations": [],
+        "displayName": "🎃 Bí Ngô"
+      },
+      "4": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202447,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 17,
+        "mutations": [
+          "silver",
+          "moonlight"
+        ],
+        "displayName": "Ánh Trăng Bạc 🎃 Bí Ngô"
+      },
+      "5": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202458,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 28,
+        "mutations": [
+          "moonlight"
+        ],
+        "displayName": "Ánh Trăng 🎃 Bí Ngô"
+      },
+      "6": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202469,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 17,
+        "mutations": [],
+        "displayName": "🎃 Bí Ngô"
+      },
+      "7": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202477,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 18,
+        "mutations": [
+          "silver",
+          "moonlight"
+        ],
+        "displayName": "Ánh Trăng Bạc 🎃 Bí Ngô"
+      },
+      "8": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202485,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 21,
+        "mutations": [],
+        "displayName": "🎃 Bí Ngô"
+      },
+      "9": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202496,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 17,
+        "mutations": [
+          "silver",
+          "gold"
+        ],
+        "displayName": "Vàng Bạc 🎃 Bí Ngô"
+      },
+      "10": {
+        "seed": "pumpkin",
+        "plantedAt": 1776813202506,
+        "watered": true,
+        "harvested": false,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 17,
+        "mutations": [
+          "gold"
+        ],
+        "displayName": "Vàng 🎃 Bí Ngô"
+      }
+    },
+    "weather": "moonlight",
+    "weatherUntil": 1776861569404
+  },
+  "1142343296425934920": {
+    "slots": 3,
+    "maxSlots": 3,
+    "inventory": {
+      "seeds": {
+        "wheat": 1,
+        "corn": 2
+      },
+      "products": {
+        "wheat_product": 1
+      },
+      "watering_cans": 3
+    },
+    "plots": {
+      "0": {
+        "seed": "corn",
+        "plantedAt": 1776693706346,
+        "watered": true,
+        "harvested": false,
+        "ready": false,
+        "growPercent": 0
+      },
+      "1": {
+        "seed": "wheat",
+        "plantedAt": 1776693357722,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 39,
+        "mutations": []
+      },
+      "2": {
+        "seed": "corn",
+        "plantedAt": 1776693657334,
+        "watered": true,
+        "harvested": false,
+        "ready": false,
+        "growPercent": 51.90484375
+      }
+    },
+    "weather": "cloudy",
+    "weatherUntil": 1776696970680
+  },
+  "1257173256633319498": {
+    "slots": 5,
+    "maxSlots": 5,
+    "inventory": {
+      "seeds": {
+        "watermelon": 1,
+        "potato": 1,
+        "strawberry": 1
+      },
+      "products": {},
+      "watering_cans": 8
+    },
+    "plots": {
+      "1": {
+        "seed": "lavender",
+        "plantedAt": 1776778521111,
+        "watered": false,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 3,
+        "mutations": [],
+        "displayName": "💜 Oải Hương"
+      },
+      "2": {
+        "seed": "lavender",
+        "plantedAt": 1776778521120,
+        "watered": false,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 2,
+        "mutations": [],
+        "displayName": "💜 Oải Hương"
+      },
+      "3": {
+        "seed": "lavender",
+        "plantedAt": 1776778521131,
+        "watered": false,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 4,
+        "mutations": [
+          "moonlight"
+        ],
+        "displayName": "Ánh Trăng 💜 Oải Hương"
+      },
+      "4": {
+        "seed": "lavender",
+        "plantedAt": 1776778521140,
+        "watered": false,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 4,
+        "mutations": [
+          "gold"
+        ],
+        "displayName": "Vàng 💜 Oải Hương"
+      },
+      "5": {
+        "seed": "lavender",
+        "plantedAt": 1776778521151,
+        "watered": false,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 4,
+        "mutations": [
+          "gold",
+          "rainbow"
+        ],
+        "displayName": "Cầu Vồng Vàng 💜 Oải Hương"
+      }
+    },
+    "weather": "moonlight",
+    "weatherUntil": 1776859142047
+  },
+  "1486014308151202034": {
+    "slots": 6,
+    "maxSlots": 6,
+    "inventory": {
+      "seeds": {
+        "carrot": 4,
+        "potato": 2,
+        "pumpkin": 2
+      },
+      "products": {},
+      "watering_cans": 5
+    },
+    "plots": {
+      "1": {
+        "seed": "carrot",
+        "plantedAt": 1776706336536,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 9,
+        "mutations": []
+      },
+      "2": {
+        "seed": "potato",
+        "plantedAt": 1776706483621,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 17,
+        "mutations": [
+          "silver"
+        ]
+      },
+      "3": {
+        "seed": "carrot",
+        "plantedAt": 1776706638864,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 10,
+        "mutations": []
+      },
+      "4": {
+        "seed": "pumpkin",
+        "plantedAt": 1776706662532,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 27,
+        "mutations": [
+          "silver"
+        ]
+      },
+      "5": {
+        "seed": "potato",
+        "plantedAt": 1776706815514,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 13,
+        "mutations": []
+      },
+      "6": {
+        "seed": "pumpkin",
+        "plantedAt": 1776707366352,
+        "watered": true,
+        "harvested": true,
+        "ready": true,
+        "growPercent": 100,
+        "kg": 19,
+        "mutations": []
+      }
+    },
+    "weather": "clear",
+    "weatherUntil": 1776754618433
+  },
+  "1225069741618757666": {
+    "slots": 3,
+    "maxSlots": 3,
+    "inventory": {
+      "seeds": {},
+      "watering_cans": 0
+    },
+    "plots": {},
+    "weather": "clear",
+    "weatherUntil": 1776774453069
+  }
+}
