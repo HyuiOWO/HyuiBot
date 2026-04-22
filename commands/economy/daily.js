@@ -6,105 +6,102 @@ module.exports = {
     name: 'daily',
     aliases: ['diemdanh', 'ngay'],
     cooldown: 3,
-    description: ' Nhn thng h�ng ng�y (Reset l�c 0h VN)',
-    
+    description: '🎁 Nhận thưởng hàng ngày (Reset lúc 0h VN)',
+
     async execute(message, args, client) {
         const userId = message.author.id;
         const user = db.getUser(userId);
-        
+
         const now = new Date();
         const vnTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-        
+
         const today = `${vnTime.getFullYear()}-${String(vnTime.getMonth() + 1).padStart(2, '0')}-${String(vnTime.getDate()).padStart(2, '0')}`;
-        
         const lastDailyDate = user.last_daily_date;
-        
-        // � nhn h�m nay ri
+
+        // Đã nhận hôm nay rồi
         if (lastDailyDate === today) {
             const tomorrow = new Date(vnTime);
             tomorrow.setDate(tomorrow.getDate() + 1);
             tomorrow.setHours(0, 0, 0, 0);
-            
+
             const timeUntilMidnight = tomorrow - vnTime;
             const hours = Math.floor(timeUntilMidnight / (1000 * 60 * 60));
             const minutes = Math.floor((timeUntilMidnight % (1000 * 60 * 60)) / (1000 * 60));
-            
+
             const embed = new EmbedBuilder()
-                .setTitle(' � NHN DAILY H�M NAY!')
-                .setDescription(`Bn � nhn daily h�m nay ri!\nH�y quay li sau **${hours}h ${minutes}m** (0h s�ng mai)`)
+                .setTitle('⚠️ ĐÃ NHẬN DAILY HÔM NAY!')
+                .setDescription(`Bạn đã nhận daily hôm nay rồi!\nHãy quay lại sau **${hours}h ${minutes}m** (0h sáng mai)`)
                 .setColor('#ff9900')
                 .setThumbnail('https://media.tenor.com/TGp0kUuKQ1gAAAAAC/daily-reward.gif')
-                .setFooter({ text: `${message.author.username} � Hyui Casino`, iconURL: message.author.displayAvatarURL() });
-            
+                .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() });
+
             return message.reply({ embeds: [embed] });
         }
-        
-        // T�nh streak
+
+        // Tính streak
         const yesterday = new Date(vnTime);
         yesterday.setDate(yesterday.getDate() - 1);
         const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
-        
+
         let streak = user.daily_streak || 0;
-        
         if (lastDailyDate === yesterdayStr) {
             streak++;
         } else {
             streak = 1;
         }
-        
-        // T�nh thng
+
+        // Tính thưởng: base 500, +100/ngày streak (tối đa 2000), +random 0-500
         const base = 500;
         const streakBonus = (streak - 1) * 100;
         const randomBonus = Math.floor(Math.random() * 500);
-        const amount = Math.min(base + streakBonus, 2000) + randomBonus;
-        
-        let totalAmount = amount;
-        
-        const newBalance = (user.balance || 1000) + totalAmount;
+        let amount = Math.min(base + streakBonus, 2000) + randomBonus;
+
+        let newBalance = (user.balance || 1000) + amount;
         db.updateUser(userId, {
             balance: newBalance,
             last_daily_date: today,
             daily_streak: streak
         });
-        
-        // Track nhim v
+
         questManager.updateProgress(userId, 'daily_streak', 1);
-        
+
         const embed = new EmbedBuilder()
-            .setTitle(' IM DANH H�NG NG�Y')
-            .setDescription(`**${message.author.username}** � im danh th�nh c�ng!`)
+            .setTitle('🎁 ĐIỂM DANH HÀNG NGÀY')
+            .setDescription(`**${message.author.username}** đã điểm danh thành công!`)
             .setColor('#ffd700')
             .setThumbnail('https://media.tenor.com/TGp0kUuKQ1gAAAAAC/daily-reward.gif')
             .addFields(
-                { name: ' Nhn c', value: `**+${totalAmount.toLocaleString()}** xu`, inline: true },
-                { name: ' Streak', value: `**${streak}** ng�y`, inline: true },
-                { name: ' S d', value: `**${newBalance.toLocaleString()}** xu`, inline: true },
-                { name: ' Reset l�c', value: '**0h00 s�ng mai (Gi Vit Nam)**', inline: false }
+                { name: '🎁 Nhận được', value: `**+${amount.toLocaleString()}** xu`, inline: true },
+                { name: '🔥 Streak', value: `**${streak}** ngày`, inline: true },
+                { name: '💳 Số dư', value: `**${newBalance.toLocaleString()}** xu`, inline: true },
+                { name: '⏰ Reset lúc', value: '**0h00 sáng mai (Giờ Việt Nam)**', inline: false }
             )
-            .setFooter({ text: `${message.author.username} � Hyui Casino`, iconURL: message.author.displayAvatarURL() })
+            .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() })
             .setTimestamp();
-        
-        // Bonus streak c bit
+
+        // Bonus streak đặc biệt
         if (streak === 7) {
-            const bonus7Day = 1000;
-            totalAmount += bonus7Day;
-            db.updateUser(userId, { balance: newBalance + bonus7Day });
-            embed.addFields({ name: ' TH�NH TU', value: '**7 NG�Y LI�N TIP! Nhn th�m 1,000 xu!**', inline: false });
-            embed.data.fields[0].value = `**+${totalAmount.toLocaleString()}** xu`;
-            embed.data.fields[2].value = `**${(newBalance + bonus7Day).toLocaleString()}** xu`;
+            const bonus = 1000;
+            amount += bonus;
+            newBalance += bonus;
+            db.updateUser(userId, { balance: newBalance });
+            embed.addFields({ name: '🏆 THÀNH TỰU', value: '**7 NGÀY LIÊN TIẾP! Nhận thêm 1,000 xu!**', inline: false });
+            embed.data.fields[0].value = `**+${amount.toLocaleString()}** xu`;
+            embed.data.fields[2].value = `**${newBalance.toLocaleString()}** xu`;
         } else if (streak === 30) {
-            const bonus30Day = 5000;
-            totalAmount += bonus30Day;
-            db.updateUser(userId, { balance: newBalance + bonus30Day });
-            embed.addFields({ name: ' HUYN THOI', value: '**30 NG�Y LI�N TIP! Nhn th�m 5,000 xu!**', inline: false });
-            embed.data.fields[0].value = `**+${totalAmount.toLocaleString()}** xu`;
-            embed.data.fields[2].value = `**${(newBalance + bonus30Day).toLocaleString()}** xu`;
+            const bonus = 5000;
+            amount += bonus;
+            newBalance += bonus;
+            db.updateUser(userId, { balance: newBalance });
+            embed.addFields({ name: '👑 HUYỀN THOẠI', value: '**30 NGÀY LIÊN TIẾP! Nhận thêm 5,000 xu!**', inline: false });
+            embed.data.fields[0].value = `**+${amount.toLocaleString()}** xu`;
+            embed.data.fields[2].value = `**${newBalance.toLocaleString()}** xu`;
         }
-        
+
         await message.reply({ embeds: [embed] });
-        
+
         if (client.logger) {
-            client.logger.logEconomy(message, 'daily', totalAmount, db.getUser(userId).balance);
+            client.logger.logEconomy(message, 'daily', amount, newBalance);
         }
     }
 };
