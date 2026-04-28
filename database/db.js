@@ -1,116 +1,118 @@
-const fs = require('fs');
-const path = require('path');
+// database/db.js - MongoDB version
+const { User, Inventory } = require('./mongodb');
 
-const dbPath = path.join(__dirname, 'users.json');
-const invPath = path.join(__dirname, 'inventory.json');
-
-// Khởi tạo file nếu chưa có
-if (!fs.existsSync(dbPath)) {
-    fs.writeFileSync(dbPath, JSON.stringify({}, null, 2));
-}
-if (!fs.existsSync(invPath)) {
-    fs.writeFileSync(invPath, JSON.stringify({}, null, 2));
-}
-
-function readDB() {
-    try {
-        return JSON.parse(fs.readFileSync(dbPath, 'utf8') || '{}');
-    } catch {
-        return {};
-    }
-}
-
-function writeDB(data) {
-    fs.writeFileSync(dbPath, JSON.stringify(data, null, 2));
-}
-
-function readInv() {
-    try {
-        return JSON.parse(fs.readFileSync(invPath, 'utf8') || '{}');
-    } catch {
-        return {};
-    }
-}
-
-function writeInv(data) {
-    fs.writeFileSync(invPath, JSON.stringify(data, null, 2));
-}
+// ==================== USERS ====================
 
 function getUser(userId) {
-    const db = readDB();
-    if (!db[userId]) {
-        db[userId] = {
-            balance: 1000,
-            daily_streak: 0,
-            last_daily_date: null, // Thay đổi từ last_daily thành last_daily_date
-            last_work: null,
-            last_beg: null,
-            last_crime: null,
-            last_weekly: null,
-            last_rob: null,
-            wins: 0,
-            losses: 0,
-            total_bet: 0,
-            total_win: 0
-        };
-        writeDB(db);
-    } else {
-        // Đảm bảo user cũ có field last_daily_date
-        if (db[userId].last_daily && !db[userId].last_daily_date) {
-            db[userId].last_daily_date = null;
-            writeDB(db);
+    throw new Error('Dùng getUserAsync(userId) thay vì getUser() vì MongoDB là async!');
+}
+
+async function getUserAsync(userId) {
+    let user = await User.findOne({ userId });
+    if (!user) {
+        user = await User.create({ userId });
+    }
+    return user.toObject();
+}
+
+async function updateUser(userId, data) {
+    await User.findOneAndUpdate(
+        { userId },
+        { $set: data },
+        { upsert: true, new: true }
+    );
+}
+
+async function getAllUsers() {
+    const users = await User.find({});
+    const result = {};
+    for (const u of users) {
+        result[u.userId] = u.toObject();
+    }
+    return result;
+}
+
+// ==================== INVENTORY ====================
+
+async function getInventory(userId) {
+    let inv = await Inventory.findOne({ userId });
+    if (!inv) {
+        inv = await Inventory.create({ userId });
+    }
+    // Chuyển Map → object thường
+    const items = {};
+    if (inv.items) {
+        for (const [k, v] of inv.items.entries()) {
+            items[k] = v;
         }
     }
-    return db[userId];
+    return items;
 }
 
-function updateUser(userId, updates) {
-    const db = readDB();
-    if (!db[userId]) {
-        db[userId] = {
-            balance: 1000,
-            daily_streak: 0,
-            last_daily_date: null,
-            last_work: null,
-            last_beg: null,
-            last_crime: null,
-            last_weekly: null,
-            last_rob: null,
-            wins: 0,
-            losses: 0,
-            total_bet: 0,
-            total_win: 0
-        };
-    }
-    Object.assign(db[userId], updates);
-    writeDB(db);
-    return db[userId];
-}
-
-function getAllUsers() {
-    return readDB();
-}
-
-function getInventory(userId) {
-    const inv = readInv();
-    return inv[userId] || {};
-}
-
-function updateInventory(userId, item, quantity) {
-    const inv = readInv();
-    if (!inv[userId]) inv[userId] = {};
+async function updateInventory(userId, itemId, quantity) {
+    const inv = await Inventory.findOneAndUpdate(
+        { userId },
+        {},
+        { upsert: true, new: true }
+    );
+    if (!inv.items) inv.items = new Map();
     if (quantity <= 0) {
-        delete inv[userId][item];
+        inv.items.delete(itemId);
     } else {
-        inv[userId][item] = (inv[userId][item] || 0) + quantity;
+        inv.items.set(itemId, quantity);
     }
-    writeInv(inv);
+    await inv.save();
+}
+
+async function addToInventory(userId, itemId, quantity) {
+    const inv = await Inventory.findOneAndUpdate(
+        { userId },
+        {},
+        { upsert: true, new: true }
+    );
+    if (!inv.items) inv.items = new Map();
+    const current = inv.items.get(itemId) || 0;
+    inv.items.set(itemId, current + quantity);
+    await inv.save();
+}
+
+// ==================== MIGRATE (chạy 1 lần từ JSON cũ) ====================
+// Gọi hàm này nếu bạn muốn migrate dữ liệu cũ từ JSON sang MongoDB
+async function migrateFromJSON() {
+    const fs   = require('fs');
+    const path = require('path');
+
+    const usersPath    = path.join(__dirname, 'users.json');
+    const inventPath   = path.join(__dirname, 'inventory.json');
+
+    if (fs.existsSync(usersPath)) {
+        const users = JSON.parse(fs.readFileSync(usersPath, 'utf8'));
+        for (const [userId, data] of Object.entries(users)) {
+            await User.findOneAndUpdate({ userId }, { $setOnInsert: { userId }, $set: data }, { upsert: true });
+        }
+        console.log(`[Migration] ✅ Đã migrate ${Object.keys(users).length} users`);
+    }
+
+    if (fs.existsSync(inventPath)) {
+        const inventories = JSON.parse(fs.readFileSync(inventPath, 'utf8'));
+        for (const [userId, items] of Object.entries(inventories)) {
+            const itemMap = new Map(Object.entries(items));
+            await Inventory.findOneAndUpdate({ userId }, { $setOnInsert: { userId }, $set: { items: itemMap } }, { upsert: true });
+        }
+        console.log(`[Migration] ✅ Đã migrate inventory`);
+    }
 }
 
 module.exports = {
-    getUser,
+    // Async versions (dùng cái này)
+    getUserAsync,
     updateUser,
     getAllUsers,
     getInventory,
-    updateInventory
+    updateInventory,
+    addToInventory,
+    migrateFromJSON,
+
+    // Legacy sync (sẽ throw error để dễ phát hiện nơi cần sửa)
+    getUser,
 };
