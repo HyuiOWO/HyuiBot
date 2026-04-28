@@ -1,303 +1,158 @@
-const fs = require('fs');
-const path = require('path');
+// utils/questManager.js - MongoDB version
+const { Quest } = require('../database/mongodb');
+const { updateBalance } = require('./economy');
 
-const questPath = path.join(__dirname, '..', 'database', 'quests.json');
-
-// Danh sách nhiệm vụ
 const QUESTS = {
     daily: [
-        {
-            id: 'slots_5',
-            name: '🎰 Tay Quay Chuyên Nghiệp',
-            description: 'Chơi Slots 5 lần',
-            type: 'slots',
-            target: 5,
-            reward: 1500,
-            rewardType: 'xu'
-        },
-        {
-            id: 'taixiu_10',
-            name: '🎲 Cao Thủ Tài Xỉu',
-            description: 'Chơi Tài Xỉu 10 lần',
-            type: 'taixiu',
-            target: 10,
-            reward: 2000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'blackjack_3',
-            name: '🃏 Tay Chơi Blackjack',
-            description: 'Thắng Blackjack 3 lần',
-            type: 'blackjack_win',
-            target: 3,
-            reward: 3000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'win_1000',
-            name: '💰 Triệu Phú Tương Lai',
-            description: 'Thắng tổng cộng 1000 xu từ game',
-            type: 'total_win',
-            target: 1000,
-            reward: 1000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'rob_1',
-            name: '🦹 Đạo Tặc Tập Sự',
-            description: 'Cướp thành công 1 lần',
-            type: 'rob_success',
-            target: 1,
-            reward: 2500,
-            rewardType: 'xu'
-        },
-        {
-            id: 'crime_3',
-            name: '🕵️ Bậc Thầy Phạm Tội',
-            description: 'Phạm tội thành công 3 lần',
-            type: 'crime_success',
-            target: 3,
-            reward: 2000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'bet_5000',
-            name: '💵 Con Bạc Chuyên Nghiệp',
-            description: 'Cược tổng cộng 5000 xu',
-            type: 'total_bet',
-            target: 5000,
-            reward: 3000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'coinflip_5',
-            name: '🪙 Người Tung Xu',
-            description: 'Chơi Coinflip 5 lần',
-            type: 'coinflip',
-            target: 5,
-            reward: 1200,
-            rewardType: 'xu'
-        }
+        { id: 'd1', name: '🎰 Chơi Casino',      type: 'play_game',     target: 5,  reward: 500,  description: 'Chơi 5 ván casino' },
+        { id: 'd2', name: '🏆 Thắng Casino',      type: 'win_game',      target: 3,  reward: 800,  description: 'Thắng 3 ván casino' },
+        { id: 'd3', name: '💰 Kiếm Tiền',         type: 'earn_money',    target: 2000, reward: 600, description: 'Kiếm 2,000 xu' },
+        { id: 'd4', name: '🌾 Thu Hoạch Farm',     type: 'harvest',       target: 3,  reward: 400,  description: 'Thu hoạch 3 lần' },
+        { id: 'd5', name: '💼 Đi Làm',            type: 'work',          target: 2,  reward: 300,  description: 'Dùng lệnh work 2 lần' },
+        { id: 'd6', name: '🎁 Điểm Danh',         type: 'daily_streak',  target: 1,  reward: 200,  description: 'Điểm danh hôm nay' },
+        { id: 'd7', name: '🦹 Phạm Tội',          type: 'crime',         target: 1,  reward: 350,  description: 'Dùng lệnh crime 1 lần' },
+        { id: 'd8', name: '🐉 Thu Ngọc',          type: 'dragon_ball',   target: 1,  reward: 1000, description: 'Nhận được 1 viên ngọc rồng' },
     ],
     weekly: [
-        {
-            id: 'daily_7',
-            name: '📅 Chăm Chỉ Điểm Danh',
-            description: 'Điểm danh 7 ngày liên tiếp',
-            type: 'daily_streak',
-            target: 7,
-            reward: 10000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'win_10000',
-            name: '🏆 Đại Gia Casino',
-            description: 'Thắng tổng cộng 10000 xu',
-            type: 'total_win',
-            target: 10000,
-            reward: 15000,
-            rewardType: 'xu'
-        },
-        {
-            id: 'play_100',
-            name: '🎮 Con Nghiện Casino',
-            description: 'Chơi 100 lần bất kỳ game nào',
-            type: 'total_games',
-            target: 100,
-            reward: 20000,
-            rewardType: 'xu'
-        }
-    ]
+        { id: 'w1', name: '🎰 Chơi Casino Nhiều',  type: 'play_game',   target: 30,   reward: 3000,  description: 'Chơi 30 ván casino trong tuần' },
+        { id: 'w2', name: '🏆 Thắng Casino Nhiều', type: 'win_game',    target: 15,   reward: 5000,  description: 'Thắng 15 ván casino trong tuần' },
+        { id: 'w3', name: '💰 Kiếm Nhiều Tiền',    type: 'earn_money',  target: 20000,reward: 4000,  description: 'Kiếm 20,000 xu trong tuần' },
+        { id: 'w4', name: '🌾 Nông Dân Chăm Chỉ', type: 'harvest',     target: 20,   reward: 3500,  description: 'Thu hoạch 20 lần trong tuần' },
+        { id: 'w5', name: '🐉 Thu Ngọc Rồng',      type: 'dragon_ball', target: 3,    reward: 5000,  description: 'Nhận 3 viên ngọc rồng trong tuần' },
+    ],
 };
 
-// Đọc database quest
-function readQuests() {
-    try {
-        return JSON.parse(fs.readFileSync(questPath, 'utf8') || '{}');
-    } catch {
-        return {};
-    }
-}
-
-// Ghi database quest
-function writeQuests(data) {
-    fs.writeFileSync(questPath, JSON.stringify(data, null, 2));
-}
-
-// Lấy hoặc tạo quest data cho user
-function getUserQuests(userId) {
-    const quests = readQuests();
-    const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
-    
-    if (!quests[userId]) {
-        quests[userId] = {
-            lastReset: today,
-            daily: {},
-            weekly: {},
-            completed: {
-                daily: [],
-                weekly: []
-            }
-        };
-    }
-    
-    // Reset daily nếu qua ngày mới
-    if (quests[userId].lastReset !== today) {
-        quests[userId].daily = {};
-        quests[userId].completed.daily = [];
-        quests[userId].lastReset = today;
-    }
-    
-    // Reset weekly vào thứ 2
+function getVNDateStr() {
     const now = new Date();
-    const dayOfWeek = now.getDay();
-    if (dayOfWeek === 1 && !quests[userId].weeklyReset) {
-        quests[userId].weekly = {};
-        quests[userId].completed.weekly = [];
-        quests[userId].weeklyReset = true;
-    } else if (dayOfWeek !== 1) {
-        quests[userId].weeklyReset = false;
-    }
-    
-    writeQuests(quests);
-    return quests[userId];
+    const vn  = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    return `${vn.getFullYear()}-${String(vn.getMonth()+1).padStart(2,'0')}-${String(vn.getDate()).padStart(2,'0')}`;
 }
 
-// Cập nhật tiến độ nhiệm vụ
-function updateProgress(userId, questType, amount = 1) {
-    const quests = readQuests();
-    const userQuests = getUserQuests(userId);
-    
-    // Cập nhật daily quests
-    QUESTS.daily.forEach(quest => {
-        if (quest.type === questType && !userQuests.completed.daily.includes(quest.id)) {
-            if (!userQuests.daily[quest.id]) {
-                userQuests.daily[quest.id] = 0;
-            }
-            userQuests.daily[quest.id] += amount;
-            
-            // Kiểm tra hoàn thành
-            if (userQuests.daily[quest.id] >= quest.target) {
-                if (!userQuests.completed.daily.includes(quest.id)) {
-                    userQuests.completed.daily.push(quest.id);
-                }
-            }
+function getWeekStr() {
+    const now = new Date();
+    const vn  = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    const day = vn.getDay();
+    const monday = new Date(vn);
+    monday.setDate(vn.getDate() - (day === 0 ? 6 : day - 1));
+    return `${monday.getFullYear()}-W${String(monday.getDate()).padStart(2,'0')}`;
+}
+
+async function getOrCreateQuest(userId) {
+    let quest = await Quest.findOne({ userId });
+    if (!quest) quest = await Quest.create({ userId });
+    return quest;
+}
+
+async function resetIfNeeded(userId) {
+    const quest   = await getOrCreateQuest(userId);
+    const today   = getVNDateStr();
+    const thisWeek = getWeekStr();
+    const updates = {};
+
+    if (quest.lastReset !== today) {
+        updates.lastReset = today;
+        updates.daily     = new Map(QUESTS.daily.map(q  => [q.id, 0]));
+        updates['completed.daily'] = [];
+        updates['claimed.daily']   = [];
+    }
+
+    if (quest.weeklyReset !== thisWeek) {
+        updates.weeklyReset = thisWeek;
+        updates.weekly      = new Map(QUESTS.weekly.map(q => [q.id, 0]));
+        updates['completed.weekly'] = [];
+        updates['claimed.weekly']   = [];
+    }
+
+    if (Object.keys(updates).length > 0) {
+        await Quest.findOneAndUpdate({ userId }, { $set: updates }, { upsert: true });
+    }
+}
+
+async function updateProgress(userId, type, amount = 1) {
+    await resetIfNeeded(userId);
+    const quest = await Quest.findOne({ userId });
+    if (!quest) return;
+
+    const toUpdate = {};
+
+    for (const q of QUESTS.daily) {
+        if (q.type !== type) continue;
+        const current = quest.daily?.get(q.id) || 0;
+        const newVal  = Math.min(current + amount, q.target);
+        toUpdate[`daily.${q.id}`] = newVal;
+        if (newVal >= q.target && !quest.completed.daily.includes(q.id)) {
+            toUpdate[`completed.daily`] = [...(quest.completed.daily || []), q.id];
         }
-    });
-    
-    // Cập nhật weekly quests
-    QUESTS.weekly.forEach(quest => {
-        if (quest.type === questType && !userQuests.completed.weekly.includes(quest.id)) {
-            if (!userQuests.weekly[quest.id]) {
-                userQuests.weekly[quest.id] = 0;
-            }
-            userQuests.weekly[quest.id] += amount;
-            
-            if (userQuests.weekly[quest.id] >= quest.target) {
-                if (!userQuests.completed.weekly.includes(quest.id)) {
-                    userQuests.completed.weekly.push(quest.id);
-                }
-            }
+    }
+
+    for (const q of QUESTS.weekly) {
+        if (q.type !== type) continue;
+        const current = quest.weekly?.get(q.id) || 0;
+        const newVal  = Math.min(current + amount, q.target);
+        toUpdate[`weekly.${q.id}`] = newVal;
+        if (newVal >= q.target && !quest.completed.weekly.includes(q.id)) {
+            toUpdate[`completed.weekly`] = [...(quest.completed.weekly || []), q.id];
         }
-    });
-    
-    quests[userId] = userQuests;
-    writeQuests(quests);
+    }
+
+    if (Object.keys(toUpdate).length > 0) {
+        await Quest.findOneAndUpdate({ userId }, { $set: toUpdate });
+    }
 }
 
-// Nhận thưởng nhiệm vụ
-function claimQuest(userId, questId, type = 'daily') {
-    const quests = readQuests();
-    const userQuests = getUserQuests(userId);
-    
-    const questList = type === 'daily' ? QUESTS.daily : QUESTS.weekly;
-    const quest = questList.find(q => q.id === questId);
-    
-    if (!quest) return { success: false, message: 'Không tìm thấy nhiệm vụ!' };
-    
-    const completedList = type === 'daily' ? userQuests.completed.daily : userQuests.completed.weekly;
-    
-    if (!completedList.includes(questId)) {
-        return { success: false, message: 'Bạn chưa hoàn thành nhiệm vụ này!' };
-    }
-    
-    // Đánh dấu đã nhận thưởng
-    if (!userQuests.claimed) userQuests.claimed = { daily: [], weekly: [] };
-    if (userQuests.claimed[type].includes(questId)) {
-        return { success: false, message: 'Bạn đã nhận thưởng nhiệm vụ này rồi!' };
-    }
-    
-    userQuests.claimed[type].push(questId);
-    quests[userId] = userQuests;
-    writeQuests(quests);
-    
-    return { 
-        success: true, 
-        reward: quest.reward, 
-        rewardType: quest.rewardType,
-        message: `Nhận thành công ${quest.reward} ${quest.rewardType}!`
-    };
+async function getFormattedQuests(userId) {
+    await resetIfNeeded(userId);
+    const quest = await Quest.findOne({ userId });
+
+    const daily = QUESTS.daily.map(q => {
+        const progress = quest?.daily?.get(q.id) || 0;
+        const done     = quest?.completed?.daily?.includes(q.id) || false;
+        const claimed  = quest?.claimed?.daily?.includes(q.id)   || false;
+        return { ...q, progress, done, claimed };
+    });
+
+    const weekly = QUESTS.weekly.map(q => {
+        const progress = quest?.weekly?.get(q.id) || 0;
+        const done     = quest?.completed?.weekly?.includes(q.id) || false;
+        const claimed  = quest?.claimed?.weekly?.includes(q.id)   || false;
+        return { ...q, progress, done, claimed };
+    });
+
+    return { daily, weekly };
 }
 
-// Lấy danh sách nhiệm vụ đã format
-function getFormattedQuests(userId) {
-    const userQuests = getUserQuests(userId);
-    
-    const formatQuest = (quest, progress, completed, claimed) => {
-        const current = progress || 0;
-        const percent = Math.min((current / quest.target) * 100, 100);
-        const barLength = 10;
-        const filled = Math.floor(percent / 10);
-        const empty = barLength - filled;
-        const progressBar = '█'.repeat(filled) + '░'.repeat(empty);
-        
-        let status;
-        if (claimed) status = '✅';
-        else if (completed) status = '🎁';
-        else status = '⏳';
-        
-        return {
-            ...quest,
-            current,
-            percent,
-            progressBar,
-            status,
-            completed: completed || false,
-            claimed: claimed || false
-        };
-    };
-    
-    const dailyQuests = QUESTS.daily.map(q => {
-        const progress = userQuests.daily[q.id] || 0;
-        const completed = userQuests.completed.daily.includes(q.id);
-        const claimed = userQuests.claimed?.daily?.includes(q.id) || false;
-        return formatQuest(q, progress, completed, claimed);
-    });
-    
-    const weeklyQuests = QUESTS.weekly.map(q => {
-        const progress = userQuests.weekly[q.id] || 0;
-        const completed = userQuests.completed.weekly.includes(q.id);
-        const claimed = userQuests.claimed?.weekly?.includes(q.id) || false;
-        return formatQuest(q, progress, completed, claimed);
-    });
-    
-    const dailyCompleted = dailyQuests.filter(q => q.claimed).length;
-    const weeklyCompleted = weeklyQuests.filter(q => q.claimed).length;
-    
-    return {
-        daily: dailyQuests,
-        weekly: weeklyQuests,
-        dailyCompleted,
-        weeklyCompleted,
-        totalDaily: dailyQuests.length,
-        totalWeekly: weeklyQuests.length
-    };
+async function claimQuest(userId, questId) {
+    await resetIfNeeded(userId);
+    const quest = await Quest.findOne({ userId });
+    if (!quest) return { success: false, message: 'Không tìm thấy quest!' };
+
+    let questData = QUESTS.daily.find(q => q.id === questId);
+    let category  = 'daily';
+    if (!questData) {
+        questData = QUESTS.weekly.find(q => q.id === questId);
+        category  = 'weekly';
+    }
+    if (!questData) return { success: false, message: 'Quest không tồn tại!' };
+
+    const completed = quest.completed?.[category]?.includes(questId);
+    const claimed   = quest.claimed?.[category]?.includes(questId);
+
+    if (!completed) return { success: false, message: 'Nhiệm vụ chưa hoàn thành!' };
+    if (claimed)    return { success: false, message: 'Đã nhận thưởng rồi!' };
+
+    const claimedList = [...(quest.claimed?.[category] || []), questId];
+    await Quest.findOneAndUpdate(
+        { userId },
+        { $set: { [`claimed.${category}`]: claimedList } }
+    );
+    await updateBalance(userId, questData.reward);
+
+    return { success: true, reward: questData.reward, questName: questData.name };
 }
 
 module.exports = {
     QUESTS,
-    getUserQuests,
     updateProgress,
+    getFormattedQuests,
     claimQuest,
-    getFormattedQuests
 };
