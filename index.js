@@ -1,10 +1,8 @@
-const { Client, GatewayIntentBits, Collection, EmbedBuilder } = require('discord.js');
-const fs = require('fs');
+const { Client, GatewayIntentBits, Collection, EmbedBuilder, ActivityType } = require('discord.js');
+const fs     = require('fs');
 const config = require('./config.json');
 const logger = require('./utils/console');
-const levelManager = require('./utils/levelManager');
-const chatLogger = require('./utils/chatLogger');
-const dailyReset = require('./utils/dailyReset');
+const { connectDB } = require('./database/mongodb');
 
 // 👉 KHỞI ĐỘNG WEB SERVER (Cho Render)
 require('./server.js');
@@ -18,12 +16,12 @@ const client = new Client({
     ]
 });
 
-client.commands = new Collection();
+client.commands  = new Collection();
 client.cooldowns = new Collection();
-client.prefixes = config.prefixes || ['hyui'];
-client.prefix = client.prefixes[0];
-client.adminIds = config.adminIds || [];
-client.logger = logger;
+client.prefixes  = config.prefixes || ['hyui'];
+client.prefix    = client.prefixes[0];
+client.adminIds  = config.adminIds || [];
+client.logger    = logger;
 
 // Load commands
 logger.header('LOADING COMMANDS');
@@ -33,17 +31,15 @@ let totalCommands = 0;
 for (const folder of commandFolders) {
     const commandPath = `./commands/${folder}`;
     if (!fs.existsSync(commandPath)) continue;
-    
-    const commandFiles = fs.readdirSync(commandPath).filter(file => file.endsWith('.js'));
+
+    const commandFiles = fs.readdirSync(commandPath).filter(f => f.endsWith('.js'));
     for (const file of commandFiles) {
         try {
             const command = require(`./commands/${folder}/${file}`);
             if (command.name) {
                 client.commands.set(command.name, command);
                 if (command.aliases) {
-                    command.aliases.forEach(alias => {
-                        client.commands.set(alias, command);
-                    });
+                    command.aliases.forEach(alias => client.commands.set(alias, command));
                 }
                 totalCommands++;
                 console.log(`  ✓ ${command.name} (${folder})`);
@@ -60,7 +56,7 @@ logger.separator();
 console.log(`[INFO] Đã load ${totalCommands} lệnh`);
 
 // Load events
-const eventFiles = fs.readdirSync('./events').filter(file => file.endsWith('.js'));
+const eventFiles = fs.readdirSync('./events').filter(f => f.endsWith('.js'));
 for (const file of eventFiles) {
     const event = require(`./events/${file}`);
     if (event.once) {
@@ -75,13 +71,15 @@ client.once('ready', () => {
     logger.header('BOT READY');
     console.log(`[READY] Đăng nhập với tên ${client.user.tag}`);
     console.log(`[INFO] Admin IDs: ${client.adminIds.join(', ')}`);
-    console.log(`[INFO] Prefixes: ${client.prefixes.join(', ')}`);
+    console.log(`[INFO] Prefixes:  ${client.prefixes.join(', ')}`);
     console.log(`[INFO] Tổng lệnh: ${client.commands.size}`);
     logger.separator();
-    
-    client.user.setActivity(`${client.prefix} help | Casino`, { type: 'PLAYING' });
-    
+
+    // ✅ Sửa: dùng ActivityType enum đúng chuẩn v14
+    client.user.setActivity(`${client.prefix} help | Casino`, { type: ActivityType.Playing });
+
     // Khởi động daily reset (23:00 VN)
+    const dailyReset = require('./utils/dailyReset');
     dailyReset.initDailyReset(client);
     console.log(`[INFO] Daily reset scheduler đã khởi động (23:00 VN)`);
 });
@@ -89,42 +87,43 @@ client.once('ready', () => {
 // Message handler
 client.on('messageCreate', async (message) => {
     if (message.author.bot) return;
-    
-    // Log chat
+
+    const userId = message.author.id;
+    const now    = new Date();
+
+    // Log chat (async, không cần await)
+    const chatLogger = require('./utils/chatLogger');
     chatLogger.logChat(
-        message.author.id,
+        userId,
         message.author.username,
         message.channel.id,
         message.channel.name,
         message.guild?.id,
         message.guild?.name
-    );
-    
+    ).catch(() => {});
+
     // Thêm XP khi chat thường
-    const userId = message.author.id;
-    const userLevel = levelManager.getUserLevel(userId);
-    const lastChat = userLevel.lastChat ? new Date(userLevel.lastChat) : null;
-    const now = new Date();
-    
+    const levelManager = require('./utils/levelManager');
+    const lvl = await levelManager.getUserLevel(userId);
+    const lastChat = lvl.lastChat ? new Date(lvl.lastChat) : null;
+
     if (!lastChat || (now - lastChat) > 30000) {
-        const result = levelManager.addXp(userId, levelManager.XP_CONFIG.CHAT_XP, client);
-        
+        const result = await levelManager.addXp(userId, levelManager.XP_CONFIG.CHAT_XP, client);
         if (result.leveledUp) {
-            const levelUpEmbed = new EmbedBuilder()
+            const embed = new EmbedBuilder()
                 .setTitle('🎉 LÊN CẤP!')
                 .setDescription(`Chúc mừng ${message.author}! Bạn đã lên **Level ${result.newLevel}**!`)
                 .setColor('#00ff00')
                 .addFields(
                     { name: '🏆 Level mới', value: `**${result.newLevel}**`, inline: true },
-                    { name: '💰 Thưởng', value: `**+${result.totalReward.toLocaleString()}** xu`, inline: true }
+                    { name: '💰 Thưởng',    value: `**+${result.totalReward.toLocaleString()}** xu`, inline: true }
                 )
                 .setThumbnail(message.author.displayAvatarURL())
                 .setFooter({ text: 'Hyui Casino • Tiếp tục chat để lên cấp!', iconURL: client.user.displayAvatarURL() });
-            
-            await message.channel.send({ embeds: [levelUpEmbed] }).catch(() => {});
+            await message.channel.send({ embeds: [embed] }).catch(() => {});
         }
     }
-    
+
     // Kiểm tra prefix
     let usedPrefix = null;
     for (const prefix of client.prefixes) {
@@ -133,59 +132,54 @@ client.on('messageCreate', async (message) => {
             break;
         }
     }
-    
     if (!usedPrefix) return;
-    
-    const args = message.content.slice(usedPrefix.length).trim().split(/ +/);
+
+    const args        = message.content.slice(usedPrefix.length).trim().split(/ +/);
     const commandName = args.shift().toLowerCase();
-    
-    const command = client.commands.get(commandName);
+    const command     = client.commands.get(commandName);
     if (!command) return;
-    
+
     logger.logCommand(message, commandName, args, usedPrefix);
-    
+
     // Cooldown check
     if (!client.cooldowns.has(command.name)) {
         client.cooldowns.set(command.name, new Collection());
     }
-    
-    const timestamps = client.cooldowns.get(command.name);
+    const timestamps     = client.cooldowns.get(command.name);
     const cooldownAmount = (command.cooldown || 3) * 1000;
-    
-    if (timestamps.has(message.author.id)) {
-        const expirationTime = timestamps.get(message.author.id) + cooldownAmount;
+
+    if (timestamps.has(userId)) {
+        const expirationTime = timestamps.get(userId) + cooldownAmount;
         if (now < expirationTime) {
             const timeLeft = (expirationTime - now) / 1000;
-            return message.reply(`⏳ Vui lòng đợi ${timeLeft.toFixed(1)} giây nữa!`);
+            return message.reply(`⏳ Vui lòng đợi **${timeLeft.toFixed(1)}** giây nữa!`);
         }
     }
-    
-    timestamps.set(message.author.id, now);
-    setTimeout(() => timestamps.delete(message.author.id), cooldownAmount);
-    
+
+    timestamps.set(userId, now.getTime());
+    setTimeout(() => timestamps.delete(userId), cooldownAmount);
+
     try {
         await command.execute(message, args, client);
-        
+
         // Thêm XP khi dùng lệnh
-        const cmdResult = levelManager.addXp(userId, levelManager.XP_CONFIG.COMMAND_XP, client);
-        
+        const cmdResult = await levelManager.addXp(userId, levelManager.XP_CONFIG.COMMAND_XP, client);
         if (cmdResult.leveledUp) {
-            const levelUpEmbed = new EmbedBuilder()
+            const embed = new EmbedBuilder()
                 .setTitle('🎉 LÊN CẤP!')
                 .setDescription(`Chúc mừng ${message.author}! Bạn đã lên **Level ${cmdResult.newLevel}**!`)
                 .setColor('#00ff00')
                 .addFields(
                     { name: '🏆 Level mới', value: `**${cmdResult.newLevel}**`, inline: true },
-                    { name: '💰 Thưởng', value: `**+${cmdResult.totalReward.toLocaleString()}** xu`, inline: true }
+                    { name: '💰 Thưởng',    value: `**+${cmdResult.totalReward.toLocaleString()}** xu`, inline: true }
                 )
                 .setThumbnail(message.author.displayAvatarURL())
                 .setFooter({ text: 'Hyui Casino • Tiếp tục dùng lệnh để lên cấp!', iconURL: client.user.displayAvatarURL() });
-            
-            await message.channel.send({ embeds: [levelUpEmbed] }).catch(() => {});
+            await message.channel.send({ embeds: [embed] }).catch(() => {});
         }
     } catch (error) {
-        logger.logError(commandName, error, message.author.id, message.author.username);
-        message.reply('❌ Đã xảy ra lỗi khi thực thi lệnh!');
+        logger.logError(commandName, error, userId, message.author.username);
+        message.reply('❌ Đã xảy ra lỗi khi thực thi lệnh!').catch(() => {});
     }
 });
 
@@ -196,4 +190,15 @@ process.on('SIGINT', () => {
     process.exit(0);
 });
 
-client.login(config.token);
+// ✅ Kết nối MongoDB TRƯỚC khi login bot
+async function main() {
+    console.log('[Startup] Đang kết nối MongoDB...');
+    await connectDB();
+    console.log('[Startup] Đang đăng nhập Discord...');
+    await client.login(config.token);
+}
+
+main().catch(err => {
+    console.error('[Startup] ❌ Lỗi khởi động:', err);
+    process.exit(1);
+});
