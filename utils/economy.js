@@ -1,48 +1,44 @@
-const db = require('../database/db');
+// utils/economy.js - MongoDB version
+const { User } = require('../database/mongodb');
 
-function getBalance(userId) {
-    const user = db.getUser(userId);
+async function getBalance(userId) {
+    const user = await User.findOne({ userId });
+    return user ? user.balance : 1000;
+}
+
+async function updateBalance(userId, amount) {
+    const user = await User.findOneAndUpdate(
+        { userId },
+        { $inc: { balance: amount } },
+        { upsert: true, new: true }
+    );
     return user.balance;
 }
 
-function updateBalance(userId, amount) {
-    const user = db.getUser(userId);
-    const newBalance = user.balance + amount;
-    db.updateUser(userId, { balance: newBalance });
-    return newBalance;
+async function setBalance(userId, amount) {
+    const user = await User.findOneAndUpdate(
+        { userId },
+        { $set: { balance: amount } },
+        { upsert: true, new: true }
+    );
+    return user.balance;
 }
 
-function addGameStats(userId, type, amount) {
-    const user = db.getUser(userId);
-    const updates = {};
-    
-    if (type === 'bet') {
-        updates.total_bet = (user.total_bet || 0) + amount;
-    } else if (type === 'win') {
-        updates.wins = (user.wins || 0) + 1;
-        updates.total_win = (user.total_win || 0) + amount;
-    } else if (type === 'loss') {
-        updates.losses = (user.losses || 0) + 1;
-    }
-    
-    db.updateUser(userId, updates);
+async function addGameStats(userId, { won, bet, winAmount = 0 }) {
+    const update = {
+        $inc: {
+            total_bet:  bet || 0,
+            total_win:  won ? (winAmount || 0) : 0,
+            wins:       won ? 1 : 0,
+            losses:     won ? 0 : 1,
+        }
+    };
+    await User.findOneAndUpdate({ userId }, update, { upsert: true });
 }
 
-function setLastTimestamp(userId, field) {
-    const updates = {};
-    updates[field] = new Date().toISOString();
-    db.updateUser(userId, updates);
-}
-
-function getLastTimestamp(userId, field) {
-    const user = db.getUser(userId);
-    return user[field];
-}
-
-module.exports = { 
-    getBalance, 
-    updateBalance, 
+module.exports = {
+    getBalance,
+    updateBalance,
+    setBalance,
     addGameStats,
-    setLastTimestamp,
-    getLastTimestamp
 };
