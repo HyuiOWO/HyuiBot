@@ -1,132 +1,61 @@
-const fs = require('fs');
-const path = require('path');
+// utils/chatLogger.js - MongoDB version
+const { ChatLog } = require('../database/mongodb');
 
-const chatLogPath = path.join(__dirname, '..', 'database', 'chatLogs.json');
-
-// Đọc database chat log
-function readChatLogs() {
-    try {
-        return JSON.parse(fs.readFileSync(chatLogPath, 'utf8') || '{}');
-    } catch {
-        return {};
-    }
-}
-
-// Ghi database chat log
-function writeChatLogs(data) {
-    fs.writeFileSync(chatLogPath, JSON.stringify(data, null, 2));
-}
-
-// Lấy ngày hiện tại (YYYY-MM-DD) theo giờ VN
-function getTodayVN() {
+function getTodayKey() {
     const now = new Date();
-    const vnTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-    return `${vnTime.getFullYear()}-${String(vnTime.getMonth() + 1).padStart(2, '0')}-${String(vnTime.getDate()).padStart(2, '0')}`;
+    const vn  = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    return `${vn.getFullYear()}-${String(vn.getMonth()+1).padStart(2,'0')}-${String(vn.getDate()).padStart(2,'0')}`;
 }
 
-// Log chat
-function logChat(userId, username, channelId, channelName, guildId, guildName) {
-    const logs = readChatLogs();
-    const today = getTodayVN();
-    
-    if (!logs[today]) {
-        logs[today] = {};
+async function logChat(userId, username, channelId, channelName, guildId, guildName) {
+    const date = getTodayKey();
+    const key  = `users.${userId}`;
+
+    await ChatLog.findOneAndUpdate(
+        { date },
+        {
+            $inc:  { [`users.${userId}.count`]: 1 },
+            $set:  {
+                [`users.${userId}.username`]:   username,
+                [`users.${userId}.lastActive`]: new Date().toISOString(),
+            },
+            $setOnInsert: { date },
+        },
+        { upsert: true }
+    );
+}
+
+async function getTodayLogs() {
+    const date = getTodayKey();
+    const log  = await ChatLog.findOne({ date });
+    if (!log) return {};
+    const result = {};
+    if (log.users) {
+        for (const [k, v] of log.users.entries()) result[k] = v;
     }
-    
-    if (!logs[today][userId]) {
-        logs[today][userId] = {
-            username,
-            count: 0,
-            channels: {},
-            guilds: {},
-            lastActive: new Date().toISOString()
-        };
+    return result;
+}
+
+async function getTopChatters(limit = 15) {
+    const date = getTodayKey();
+    const log  = await ChatLog.findOne({ date });
+    if (!log || !log.users) return [];
+
+    const list = [];
+    for (const [userId, data] of log.users.entries()) {
+        list.push({ userId, ...data });
     }
-    
-    logs[today][userId].count++;
-    logs[today][userId].username = username;
-    logs[today][userId].lastActive = new Date().toISOString();
-    
-    // Log theo kênh
-    if (!logs[today][userId].channels[channelId]) {
-        logs[today][userId].channels[channelId] = { name: channelName, count: 0 };
-    }
-    logs[today][userId].channels[channelId].count++;
-    
-    // Log theo server
-    if (guildId && guildName) {
-        if (!logs[today][userId].guilds[guildId]) {
-            logs[today][userId].guilds[guildId] = { name: guildName, count: 0 };
-        }
-        logs[today][userId].guilds[guildId].count++;
-    }
-    
-    writeChatLogs(logs);
+    return list.sort((a, b) => b.count - a.count).slice(0, limit);
 }
 
-// Lấy bảng xếp hạng chat hôm nay
-function getTodayTopChatters(limit = 10) {
-    const logs = readChatLogs();
-    const today = getTodayVN();
-    
-    if (!logs[today]) return [];
-    
-    return Object.entries(logs[today])
-        .map(([userId, data]) => ({
-            userId,
-            username: data.username,
-            count: data.count,
-            channels: data.channels,
-            guilds: data.guilds,
-            lastActive: data.lastActive
-        }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, limit);
-}
-
-// Lấy tổng số tin nhắn hôm nay
-function getTodayTotalMessages() {
-    const logs = readChatLogs();
-    const today = getTodayVN();
-    
-    if (!logs[today]) return 0;
-    
-    return Object.values(logs[today]).reduce((total, user) => total + user.count, 0);
-}
-
-// Lấy tổng số người chat hôm nay
-function getTodayTotalChatters() {
-    const logs = readChatLogs();
-    const today = getTodayVN();
-    
-    if (!logs[today]) return 0;
-    
-    return Object.keys(logs[today]).length;
-}
-
-// Reset log ngày mới (xóa dữ liệu cũ hơn 7 ngày)
-function cleanOldLogs() {
-    const logs = readChatLogs();
-    const today = new Date();
-    const vnTime = new Date(today.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
-    
-    Object.keys(logs).forEach(date => {
-        const logDate = new Date(date);
-        const diffDays = Math.floor((vnTime - logDate) / (1000 * 60 * 60 * 24));
-        
-        if (diffDays > 7) {
-            delete logs[date];
-        }
-    });
-    
-    writeChatLogs(logs);
+async function resetTodayLogs() {
+    const date = getTodayKey();
+    await ChatLog.findOneAndUpdate({ date }, { $set: { users: new Map() } }, { upsert: true });
 }
 
 module.exports = {
     logChat,
-    getTodayTopChatters,
-    getTodayTotalMessages,
-    getTodayTotalChatters,
-    cleanOldLogs,
-    getTodayVN
+    getTodayLogs,
+    getTopChatters,
+    resetTodayLogs,
 };
