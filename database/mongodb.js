@@ -1,19 +1,15 @@
 const mongoose = require('mongoose');
 
 // ==================== KẾT NỐI ====================
+const MONGODB_URI = process.env.MONGODB_URI || 'mongodb+srv://nggiahuuy02:huytumma0@cluster0.bc4u0x8.mongodb.net/?appName=Cluster0';
+
 let isConnected = false;
 
 async function connectDB() {
     if (isConnected) return;
 
-    const uri = process.env.MONGODB_URI;
-    if (!uri) {
-        console.error('[MongoDB] ❌ Thiếu MONGODB_URI trong environment variables!');
-        process.exit(1);
-    }
-
     try {
-        await mongoose.connect(uri, {
+        await mongoose.connect(MONGODB_URI, {
             dbName: 'hyui_casino',
             serverSelectionTimeoutMS: 10000,
         });
@@ -37,7 +33,7 @@ mongoose.connection.on('reconnected', () => {
 
 // ==================== SCHEMAS ====================
 
-// --- Users (economy, cooldowns, dragonBalls) ---
+// --- Users ---
 const UserSchema = new mongoose.Schema({
     userId:          { type: String, required: true, unique: true },
     balance:         { type: Number, default: 1000 },
@@ -57,10 +53,10 @@ const UserSchema = new mongoose.Schema({
     lucky_until:     { type: Number, default: null },
 }, { timestamps: true });
 
-// --- Inventory (shop items) ---
+// --- Inventory ---
 const InventorySchema = new mongoose.Schema({
-    userId:    { type: String, required: true, unique: true },
-    items:     { type: Map, of: Number, default: {} },
+    userId: { type: String, required: true, unique: true },
+    items:  { type: Map, of: Number, default: {} },
 }, { timestamps: true });
 
 // --- Levels ---
@@ -88,11 +84,11 @@ const ProfileSchema = new mongoose.Schema({
 
 // --- Quests ---
 const QuestSchema = new mongoose.Schema({
-    userId:    { type: String, required: true, unique: true },
-    lastReset: { type: String, default: null },
+    userId:      { type: String, required: true, unique: true },
+    lastReset:   { type: String, default: null },
     weeklyReset: { type: String, default: null },
-    daily:     { type: Map, of: Number, default: {} },
-    weekly:    { type: Map, of: Number, default: {} },
+    daily:       { type: Map, of: Number, default: {} },
+    weekly:      { type: Map, of: Number, default: {} },
     completed: {
         daily:  { type: [String], default: [] },
         weekly: { type: [String], default: [] },
@@ -105,23 +101,23 @@ const QuestSchema = new mongoose.Schema({
 
 // --- Farms ---
 const FarmSchema = new mongoose.Schema({
-    userId:      { type: String, required: true, unique: true },
-    slots:       { type: Number, default: 3 },
-    maxSlots:    { type: Number, default: 3 },
-    farmLevel:   { type: Number, default: 1 },
-    farmXp:      { type: Number, default: 0 },
-    weather:     { type: String, default: 'clear' },
-    weatherUntil:{ type: Number, default: null },
+    userId:       { type: String, required: true, unique: true },
+    slots:        { type: Number, default: 3 },
+    maxSlots:     { type: Number, default: 3 },
+    farmLevel:    { type: Number, default: 1 },
+    farmXp:       { type: Number, default: 0 },
+    weather:      { type: String, default: 'clear' },
+    weatherUntil: { type: Number, default: null },
     inventory: {
-        seeds:        { type: Map, of: Number, default: {} },
-        watering_cans:{ type: Number, default: 0 },
-        fertilizer:   { type: Number, default: 0 },
-        pesticide:    { type: Number, default: 0 },
+        seeds:         { type: Map, of: Number, default: {} },
+        watering_cans: { type: Number, default: 0 },
+        fertilizer:    { type: Number, default: 0 },
+        pesticide:     { type: Number, default: 0 },
     },
     plots: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
 }, { timestamps: true });
 
-// --- Farm Stock (shop seed stock) ---
+// --- Farm Stock ---
 const FarmStockSchema = new mongoose.Schema({
     _id:       { type: String, default: 'global' },
     lastReset: { type: Number, default: 0 },
@@ -130,19 +126,19 @@ const FarmStockSchema = new mongoose.Schema({
 
 // --- Chat Logs ---
 const ChatLogSchema = new mongoose.Schema({
-    date:    { type: String, required: true, unique: true }, // YYYY-MM-DD
-    users:   { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
+    date:  { type: String, required: true, unique: true },
+    users: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
 }, { timestamps: true });
 
 // --- Top Farm ---
 const TopFarmSchema = new mongoose.Schema({
-    userId:    { type: String, required: true },
-    username:  { type: String, default: '' },
-    cropName:  { type: String, default: '' },
-    seedId:    { type: String, default: '' },
-    value:     { type: Number, default: 0 },
-    mutations: { type: [String], default: [] },
-    kg:        { type: Number, default: 0 },
+    userId:      { type: String, required: true },
+    username:    { type: String, default: '' },
+    cropName:    { type: String, default: '' },
+    seedId:      { type: String, default: '' },
+    value:       { type: Number, default: 0 },
+    mutations:   { type: [String], default: [] },
+    kg:          { type: Number, default: 0 },
     harvestedAt: { type: Number, default: 0 },
 }, { timestamps: true });
 
@@ -159,5 +155,6 @@ const TopFarm   = mongoose.models.TopFarm   || mongoose.model('TopFarm',   TopFa
 
 module.exports = {
     connectDB,
-    User, Inventory, Level, Profile, Quest, Farm, FarmStock, ChatLog, TopFarm,
+    User, Inventory, Level, Profile,
+    Quest, Farm, FarmStock, ChatLog, TopFarm,
 };
