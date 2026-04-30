@@ -1,7 +1,7 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-const db = require('../database/db');
+const User = require('../models/User');
 
 module.exports = {
     name: 'guildMemberAdd',
@@ -23,13 +23,16 @@ module.exports = {
                 return;
             }
             
-            // Tự động tạo dữ liệu user trong database
-            db.getUser(user.id);
+            // 👉 Tự động tạo dữ liệu user trong MongoDB (async)
+            let userData = await User.findOne({ userId: user.id });
+            if (!userData) {
+                await User.create({ userId: user.id });
+                console.log(`✅ Đã tạo user mới: ${user.username}`);
+            }
             
             // Lấy thông tin server
             const memberCount = guild.memberCount;
             const serverName = guild.name;
-            const serverIcon = guild.iconURL({ dynamic: true, size: 1024 });
             
             // Đường dẫn file GIF
             const gifPath = path.join(__dirname, '..', 'gif', 'welcome.gif');
@@ -37,7 +40,7 @@ module.exports = {
             // Tạo embed chào mừng
             const welcomeEmbed = new EmbedBuilder()
                 .setTitle('✨ CHÀO MỪNG THÀNH VIÊN MỚI! ✨')
-                .setDescription(`**Chào mừng ${user} đã đến với ${serverName}!**\n\nHãy đọc luật ở **#📜-luật** rồi react ✅ để có thể chat trong server!\n\n**Tổng số thành viên**\nHiện tại chúng ta có **${memberCount} thành viên.**`)
+                .setDescription(`**Chào mừng ${user} đã đến với ${serverName}!**\n\nHãy đọc luật rồi react ✅ để có thể chat trong server!\n\n**Tổng số thành viên**\nHiện tại chúng ta có **${memberCount} thành viên.**`)
                 .setColor('#ff69b4')
                 .setThumbnail(user.displayAvatarURL({ dynamic: true, size: 1024 }))
                 .setFooter({ 
@@ -47,7 +50,7 @@ module.exports = {
                 .setTimestamp();
             
             // Chuẩn bị tin nhắn
-            const content = `**Vẫy tay để chào!**\nChào mừng ${user} đã đến server `;
+            const content = `**Vẫy tay để chào!**\nChào mừng ${user} đã đến server!`;
             
             // Kiểm tra file GIF có tồn tại không
             if (fs.existsSync(gifPath)) {
