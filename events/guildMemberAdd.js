@@ -1,7 +1,7 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-const User = require('../models/User');
+const User = require('../models/User'); // 👈 Dùng MongoDB model
 
 module.exports = {
     name: 'guildMemberAdd',
@@ -23,7 +23,7 @@ module.exports = {
                 return;
             }
             
-            // 👉 Tự động tạo dữ liệu user trong MongoDB (async)
+            // 👉 Tạo user trong MongoDB (async)
             let userData = await User.findOne({ userId: user.id });
             if (!userData) {
                 await User.create({ userId: user.id });
@@ -49,10 +49,8 @@ module.exports = {
                 })
                 .setTimestamp();
             
-            // Chuẩn bị tin nhắn
             const content = `**Vẫy tay để chào!**\nChào mừng ${user} đã đến server!`;
             
-            // Kiểm tra file GIF có tồn tại không
             if (fs.existsSync(gifPath)) {
                 const attachment = new AttachmentBuilder(gifPath, { name: 'welcome.gif' });
                 welcomeEmbed.setImage('attachment://welcome.gif');
@@ -63,7 +61,7 @@ module.exports = {
                     files: [attachment]
                 });
             } else {
-                console.log('⚠️ Không tìm thấy file gif/welcome.gif, dùng embed không có GIF');
+                console.log('⚠️ Không tìm thấy file gif/welcome.gif');
                 await welcomeChannel.send({
                     content: content,
                     embeds: [welcomeEmbed]
