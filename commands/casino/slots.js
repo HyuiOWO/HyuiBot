@@ -6,7 +6,7 @@ const { addDragonBall } = require('../../utils/dragonBallManager');
 // Tên emoji trong server
 const EMOJI_NAMES = {
     'x2': 'x2',
-    'x2.5': 'x2.5',
+    'x2.5': 'x25',
     'x3': 'x3',
     'x4': 'x4',
     'x5': 'x5',
