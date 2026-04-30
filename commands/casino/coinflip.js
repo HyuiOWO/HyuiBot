@@ -7,117 +7,90 @@ module.exports = {
     aliases: ['cf', 'tungxu', 'coin'],
     cooldown: 3,
     description: '🪙 Tung đồng xu với animation xoay',
-    usage: '<tiền cược/all> <heads/tails>',
-    examples: ['coinflip 100 heads', 'coinflip 200 tails', 'coinflip all heads'],
-    
+
     async execute(message, args, client) {
         const userId = message.author.id;
-        const balance = getBalance(userId);
+        let balance = await getBalance(userId);
         let bet = args[0]?.toLowerCase();
         const choice = args[1]?.toLowerCase();
-        
-        // 👉 KIỂM TRA ALLIN
+
         if (bet === 'all' || bet === 'allin' || bet === 'tat') {
-            bet = balance;
-            if (bet < 10) {
-                return message.reply('❌ Bạn cần ít nhất 10 xu để chơi!');
-            }
-            if (bet > 50000) bet = 50000;
-        } else {
-            bet = parseInt(bet);
-        }
-        
-        if (!bet || bet < 10 || bet > 50000) {
+            bet = Math.min(balance, 50000);
+            if (bet < 10) return message.reply('❌ Bạn cần ít nhất 10 xu để chơi!');
+        } else bet = parseInt(bet);
+
+        if (!bet || bet < 10 || bet > 50000)
             return message.reply('❌ Vui lòng nhập tiền cược từ 10 đến 50000! (hoặc `all` để tất tay)');
-        }
-        
-        if (!choice || !['heads', 'tails', 'sap', 'ngua', 'h', 't'].includes(choice)) {
-            return message.reply('❌ Vui lòng chọn `heads` (sấp) hoặc `tails` (ngửa)!\nVí dụ: `hyui coinflip 100 heads` hoặc `hyui coinflip all tails`');
-        }
-        
-        if (balance < bet) {
+
+        if (!choice || !['heads', 'tails', 'sap', 'ngua', 'h', 't'].includes(choice))
+            return message.reply('❌ Vui lòng chọn `heads` (sấp) hoặc `tails` (ngửa)!');
+
+        if (balance < bet)
             return message.reply(`❌ Bạn không đủ tiền! Số dư: **${balance.toLocaleString()}** xu`);
-        }
-        
-        updateBalance(userId, -bet);
-        addGameStats(userId, 'bet', bet);
-        
-        let userChoice = choice;
-        if (['heads', 'h', 'sap'].includes(choice)) userChoice = 'heads';
-        if (['tails', 't', 'ngua'].includes(choice)) userChoice = 'tails';
-        
-        const loadingEmbed = new EmbedBuilder()
+
+        await updateBalance(userId, -bet);
+        await addGameStats(userId, 'bet', bet);
+
+        const userChoice = ['heads', 'h', 'sap'].includes(choice) ? 'heads' : 'tails';
+
+        const reply = await message.reply({ embeds: [new EmbedBuilder()
             .setTitle('🪙 COINFLIP - ĐANG TUNG...')
-            .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu vào ${userChoice === 'heads' ? '🪙 SẤP' : '🪙 NGỬA'}**\n\n💫 Đang tung xu...\n\n🎲 [   🪙   ]`)
+            .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu vào ${userChoice === 'heads' ? '🪙 SẤP' : '🪙 NGỬA'}**\n\n💫 Đang tung xu...\n\n[ 🪙 ]`)
             .setColor('#ffd700')
             .setThumbnail('https://media.tenor.com/2nYd4Q3xhv0AAAAAC/coin-flip.gif')
-            .setFooter({ text: 'Hyui Casino • Đang xoay...', iconURL: client.user.displayAvatarURL() });
-        
-        const reply = await message.reply({ embeds: [loadingEmbed] });
-        
-        const flipAnimations = [
+            .setFooter({ text: 'Hyui Casino • Đang xoay...', iconURL: client.user.displayAvatarURL() })] });
+
+        const anims = [
             { frame: '[   🪙   ]', text: '🎯 Đang tung...' },
             { frame: '[  🪙🔄  ]', text: '💫 Xoay lần 1...' },
-            { frame: '[ 🔄🪙 ]', text: '💫 Xoay lần 2...' },
+            { frame: '[ 🔄🪙 ]',  text: '💫 Xoay lần 2...' },
             { frame: '[  🪙🔄  ]', text: '💫 Xoay lần 3...' },
             { frame: '[   🪙   ]', text: '🎯 Sắp ra kết quả...' }
         ];
-        
-        for (let i = 0; i < flipAnimations.length; i++) {
+
+        for (let i = 0; i < anims.length; i++) {
             await sleep(600);
-            
-            const animEmbed = new EmbedBuilder()
+            await reply.edit({ embeds: [new EmbedBuilder()
                 .setTitle('🪙 COINFLIP - ĐANG TUNG...')
-                .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu vào ${userChoice === 'heads' ? '🪙 SẤP' : '🪙 NGỬA'}**\n\n${flipAnimations[i].text}\n\n${flipAnimations[i].frame}`)
+                .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu vào ${userChoice === 'heads' ? '🪙 SẤP' : '🪙 NGỬA'}**\n\n${anims[i].text}\n\n${anims[i].frame}`)
                 .setColor('#ffd700')
-                .setThumbnail('https://media.tenor.com/2nYd4Q3xhv0AAAAAC/coin-flip.gif')
-                .setFooter({ text: `Lần xoay ${i + 1}/5 • Hyui Casino`, iconURL: client.user.displayAvatarURL() });
-            
-            await reply.edit({ embeds: [animEmbed] });
+                .setFooter({ text: `Lần xoay ${i + 1}/5 • Hyui Casino`, iconURL: client.user.displayAvatarURL() })] });
         }
-        
+
         await sleep(800);
-        
+
         const result = Math.random() < 0.5 ? 'heads' : 'tails';
         const won = userChoice === result;
-        
         let winAmount = 0;
+
         if (won) {
             winAmount = bet * 2;
-            updateBalance(userId, winAmount);
-            addGameStats(userId, 'win', winAmount);
+            await updateBalance(userId, winAmount);
+            await addGameStats(userId, 'win', winAmount);
         } else {
-            addGameStats(userId, 'loss', bet);
+            await addGameStats(userId, 'loss', bet);
         }
-        
-        questManager.updateProgress(userId, 'coinflip', 1);
-        questManager.updateProgress(userId, 'total_games', 1);
-        questManager.updateProgress(userId, 'total_bet', bet);
-        if (won) {
-            questManager.updateProgress(userId, 'total_win', winAmount);
-        }
-        
+
+        await questManager.updateProgress(userId, 'total_games', 1);
+        await questManager.updateProgress(userId, 'total_bet', bet);
+        if (won) await questManager.updateProgress(userId, 'total_win', winAmount);
+
+        const newBalance = await getBalance(userId);
         const resultEmoji = result === 'heads' ? '🪙 SẤP' : '🪙 NGỬA';
-        const finalFrame = result === 'heads' ? '[ 👤🪙 ]' : '[ 🪙👤 ]';
-        
-        const finalEmbed = new EmbedBuilder()
+
+        await reply.edit({ embeds: [new EmbedBuilder()
             .setTitle(won ? '🏆 THẮNG!' : '💔 THUA!')
-            .setDescription(`**${finalFrame}**\n\n## Kết quả: ${resultEmoji}`)
+            .setDescription(`**${result === 'heads' ? '[ 👤🪙 ]' : '[ 🪙👤 ]'}**\n\n## Kết quả: ${resultEmoji}`)
             .setColor(won ? '#00ff00' : '#ff0000')
-            .setThumbnail(won ? 'https://media.tenor.com/YRl1nHjq9QkAAAAAC/coin-flip-heads.gif' : 'https://media.tenor.com/k4Px0vD9pzAAAAAC/coin-tails.gif')
             .addFields(
                 { name: '🎯 Bạn chọn', value: userChoice === 'heads' ? '🪙 Sấp' : '🪙 Ngửa', inline: true },
                 { name: '🎲 Kết quả', value: resultEmoji, inline: true },
                 { name: won ? '💰 Thắng' : '💸 Thua', value: won ? `+${winAmount.toLocaleString()} xu` : `-${bet.toLocaleString()} xu`, inline: true },
-                { name: '💳 Số dư', value: `${getBalance(userId).toLocaleString()} xu`, inline: false }
+                { name: '💳 Số dư', value: `${newBalance.toLocaleString()} xu`, inline: false }
             )
             .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() })
-            .setTimestamp();
-        
-        await reply.edit({ embeds: [finalEmbed] });
+            .setTimestamp()] });
     }
 };
 
-function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
