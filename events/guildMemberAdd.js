@@ -1,7 +1,7 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-const User = require('../models/User'); // 👈 Dùng MongoDB model
+const db = require('../database/db');
 
 module.exports = {
     name: 'guildMemberAdd',
@@ -23,12 +23,8 @@ module.exports = {
                 return;
             }
             
-            // 👉 Tạo user trong MongoDB (async)
-            let userData = await User.findOne({ userId: user.id });
-            if (!userData) {
-                await User.create({ userId: user.id });
-                console.log(`✅ Đã tạo user mới: ${user.username}`);
-            }
+            // 👉 Dùng getUserAsync (async)
+            await db.getUserAsync(user.id);
             
             // Lấy thông tin server
             const memberCount = guild.memberCount;
