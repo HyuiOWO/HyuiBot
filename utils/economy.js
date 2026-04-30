@@ -1,9 +1,9 @@
-// utils/economy.js - MongoDB version
+// utils/economy.js - MongoDB async version
 const { User } = require('../database/mongodb');
 
 async function getBalance(userId) {
     const user = await User.findOne({ userId });
-    return user ? user.balance : 1000;
+    return user ? (user.balance || 0) : 1000;
 }
 
 async function updateBalance(userId, amount) {
@@ -24,21 +24,14 @@ async function setBalance(userId, amount) {
     return user.balance;
 }
 
-async function addGameStats(userId, { won, bet, winAmount = 0 }) {
-    const update = {
-        $inc: {
-            total_bet:  bet || 0,
-            total_win:  won ? (winAmount || 0) : 0,
-            wins:       won ? 1 : 0,
-            losses:     won ? 0 : 1,
-        }
-    };
-    await User.findOneAndUpdate({ userId }, update, { upsert: true });
+async function addGameStats(userId, type, amount) {
+    const update = {};
+    if (type === 'bet')  { update.$inc = { total_bet: amount }; }
+    if (type === 'win')  { update.$inc = { total_win: amount, wins: 1 }; }
+    if (type === 'loss') { update.$inc = { losses: 1 }; }
+    if (Object.keys(update).length > 0) {
+        await User.findOneAndUpdate({ userId }, update, { upsert: true });
+    }
 }
 
-module.exports = {
-    getBalance,
-    updateBalance,
-    setBalance,
-    addGameStats,
-};
+module.exports = { getBalance, updateBalance, setBalance, addGameStats };
