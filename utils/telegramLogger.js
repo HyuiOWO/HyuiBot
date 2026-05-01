@@ -10,7 +10,6 @@ const TELEGRAM_CHAT_ID = '7541810538';
 // HÀM GỬI TIN NHẮN ĐẾN TELEGRAM
 // ============================================
 function sendToTelegram(text) {
-    // Giới hạn Telegram là 4096 ký tự
     const maxLength = 4000;
     
     if (text.length > maxLength) {
@@ -60,6 +59,7 @@ function sendToTelegram(text) {
 // HÀM ESCAPE HTML CHO TELEGRAM
 // ============================================
 function escapeHTML(text) {
+    if (!text) return '';
     return text
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -67,10 +67,41 @@ function escapeHTML(text) {
 }
 
 // ============================================
+// 👉 HÀM CHUYỂN MENTIONS DISCORD THÀNH TÊN
+// ============================================
+function replaceMentions(content, message) {
+    if (!content) return '';
+    
+    // Thay thế <@ID> thành @Username
+    let result = content.replace(/<@!?(\d+)>/g, (match, id) => {
+        const member = message.guild?.members.cache.get(id);
+        const user = message.mentions.users.get(id) || message.client.users.cache.get(id);
+        if (member) return `@${escapeHTML(member.displayName)}`;
+        if (user) return `@${escapeHTML(user.username)}`;
+        return `@${id}`;
+    });
+    
+    // Thay thế <#ID> thành #ChannelName
+    result = result.replace(/<#(\d+)>/g, (match, id) => {
+        const channel = message.client.channels.cache.get(id);
+        if (channel) return `#${escapeHTML(channel.name)}`;
+        return `#${id}`;
+    });
+    
+    // Thay thế <:emoji:ID> thành :emoji:
+    result = result.replace(/<a?:\w+:(\d+)>/g, (match) => {
+        const name = match.split(':')[1];
+        return `:${name}:`;
+    });
+    
+    return result;
+}
+
+// ============================================
 // HÀM LOG TIN NHẮN DISCORD
 // ============================================
 function logMessage(message) {
-    if (message.author.bot) return; // Bỏ qua bot
+    if (message.author.bot) return;
     
     const now = new Date();
     const time = now.toLocaleTimeString('vi-VN', { hour12: false });
@@ -78,10 +109,12 @@ function logMessage(message) {
     
     const username = escapeHTML(message.author.username);
     const userId = message.author.id;
-    const content = escapeHTML(message.content || '[Không có nội dung]');
     
-    const guildName = message.guild ? escapeHTML(message.guild.name) : 'DM';
-    const channelName = message.channel ? escapeHTML(`#${message.channel.name}`) : 'DM';
+    // 👉 Thay thế mentions thành tên
+    const content = replaceMentions(message.content || '[Không có nội dung]', message);
+    
+    const guildName = message.guild ? escapeHTML(message.guild.name) : '💬 DM';
+    const channelName = message.channel ? `#${escapeHTML(message.channel.name)}` : 'DM';
     
     // Format tin nhắn
     let text = '';
@@ -89,19 +122,34 @@ function logMessage(message) {
     text += `👤 <b>${username}</b> (ID: <code>${userId}</code>)\n`;
     text += `🏠 <b>${guildName}</b> → ${channelName}\n`;
     
-    // Nếu có attachment
-    if (message.attachments.size > 0) {
-        const attachments = message.attachments.map(a => a.url).join('\n');
-        text += `📎 <b>Đính kèm:</b>\n${attachments}\n`;
+    // 👉 HIỂN THỊ ĐANG TRẢ LỜI AI
+    if (message.reference) {
+        const repliedTo = message.channel.messages.cache.get(message.reference.messageId);
+        if (repliedTo) {
+            const repliedUsername = escapeHTML(repliedTo.author.username);
+            text += `💬 <i>Đang trả lời <b>@${repliedUsername}</b></i>\n`;
+        } else {
+            text += `💬 <i>Đang trả lời một tin nhắn</i>\n`;
+        }
     }
     
-    // Nếu có reply
-    if (message.reference) {
-        text += `💬 <i>Trả lời tin nhắn</i>\n`;
+    // Nếu có attachment
+    if (message.attachments.size > 0) {
+        const attachments = message.attachments.map(a => {
+            const type = a.contentType?.split('/')[0] || 'file';
+            const emoji = type === 'image' ? '🖼️' : type === 'video' ? '🎬' : type === 'audio' ? '🎵' : '📎';
+            return `${emoji} <a href="${a.url}">${a.name || 'Xem'}</a>`;
+        }).join('\n');
+        text += `${attachments}\n`;
+    }
+    
+    // Nếu có sticker
+    if (message.stickers.size > 0) {
+        text += `🏷️ <i>Sticker</i>\n`;
     }
     
     text += `━━━━━━━━━━━━━━━━━━━━\n`;
-    text += `${content}\n`;
+    text += `${escapeHTML(content)}\n`;
     text += `━━━━━━━━━━━━━━━━━━━━`;
     
     sendToTelegram(text);
@@ -174,7 +222,7 @@ function logMemberJoin(member) {
     
     let text = '';
     text += `👋 <b>THÀNH VIÊN MỚI</b>\n`;
-    text += `👤 <b>${username}</b>\n`;
+    text += `👤 <b>@${username}</b>\n`;
     text += `🏠 <b>${guildName}</b>\n`;
     text += `👥 Tổng: <b>${memberCount}</b> thành viên`;
     
@@ -188,7 +236,7 @@ function logMemberLeave(member) {
     
     let text = '';
     text += `👋 <b>THÀNH VIÊN RỜI</b>\n`;
-    text += `👤 <b>${username}</b>\n`;
+    text += `👤 <b>@${username}</b>\n`;
     text += `🏠 <b>${guildName}</b>\n`;
     text += `👥 Còn: <b>${memberCount}</b> thành viên`;
     
