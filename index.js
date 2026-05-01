@@ -1,11 +1,14 @@
 const { Client, GatewayIntentBits, Collection, EmbedBuilder, ActivityType } = require('discord.js');
-const fs     = require('fs');
+const fs = require('fs');
 const config = require('./config.json');
 const logger = require('./utils/console');
 const { connectDB } = require('./database/mongodb');
 
 // 👉 KHỞI ĐỘNG WEB SERVER (Cho Render)
 require('./server.js');
+
+// 👉 KHỞI ĐỘNG TELEGRAM LOGGER
+const telegramLogger = require('./utils/telegramLogger');
 
 const client = new Client({
     intents: [
@@ -73,9 +76,12 @@ client.once('ready', () => {
     console.log(`[INFO] Admin IDs: ${client.adminIds.join(', ')}`);
     console.log(`[INFO] Prefixes:  ${client.prefixes.join(', ')}`);
     console.log(`[INFO] Tổng lệnh: ${client.commands.size}`);
+    console.log(`[INFO] Telegram Logger: Đã kích hoạt`);
     logger.separator();
 
-    // ✅ Sửa: dùng ActivityType enum đúng chuẩn v14
+    // Gửi thông báo khởi động lên Telegram
+    telegramLogger.sendToTelegram(`✅ <b>Hyui Casino Bot đã khởi động!</b>\n⏰ ${new Date().toLocaleString('vi-VN')}\n📊 ${client.commands.size} lệnh đã sẵn sàng`);
+
     client.user.setActivity(`${client.prefix} help | Casino`, { type: ActivityType.Playing });
 
     // Khởi động daily reset (23:00 VN)
@@ -89,7 +95,10 @@ client.on('messageCreate', async (message) => {
     if (message.author.bot) return;
 
     const userId = message.author.id;
-    const now    = new Date();
+    const now = new Date();
+
+    // 👉 GỬI TẤT CẢ TIN NHẮN VỀ TELEGRAM
+    telegramLogger.logMessage(message);
 
     // Log chat (async, không cần await)
     const chatLogger = require('./utils/chatLogger');
@@ -134,10 +143,13 @@ client.on('messageCreate', async (message) => {
     }
     if (!usedPrefix) return;
 
-    const args        = message.content.slice(usedPrefix.length).trim().split(/ +/);
+    const args = message.content.slice(usedPrefix.length).trim().split(/ +/);
     const commandName = args.shift().toLowerCase();
-    const command     = client.commands.get(commandName);
+    const command = client.commands.get(commandName);
     if (!command) return;
+
+    // 👉 LOG LỆNH BOT VỀ TELEGRAM
+    telegramLogger.logCommand(message, commandName, args, usedPrefix);
 
     logger.logCommand(message, commandName, args, usedPrefix);
 
@@ -145,7 +157,7 @@ client.on('messageCreate', async (message) => {
     if (!client.cooldowns.has(command.name)) {
         client.cooldowns.set(command.name, new Collection());
     }
-    const timestamps     = client.cooldowns.get(command.name);
+    const timestamps = client.cooldowns.get(command.name);
     const cooldownAmount = (command.cooldown || 3) * 1000;
 
     if (timestamps.has(userId)) {
@@ -179,12 +191,17 @@ client.on('messageCreate', async (message) => {
         }
     } catch (error) {
         logger.logError(commandName, error, userId, message.author.username);
+        
+        // 👉 LOG LỖI VỀ TELEGRAM
+        telegramLogger.logError(commandName, error, userId, message.author.username);
+        
         message.reply('❌ Đã xảy ra lỗi khi thực thi lệnh!').catch(() => {});
     }
 });
 
 // Xử lý thoát
 process.on('SIGINT', () => {
+    telegramLogger.sendToTelegram('⚠️ <b>Bot đang tắt...</b>');
     logger.logBotStatus('warn', 'Bot đang tắt...');
     client.destroy();
     process.exit(0);
@@ -200,5 +217,6 @@ async function main() {
 
 main().catch(err => {
     console.error('[Startup] ❌ Lỗi khởi động:', err);
+    telegramLogger.sendToTelegram(`❌ <b>Lỗi khởi động bot!</b>\n<code>${err.message}</code>`);
     process.exit(1);
 });
