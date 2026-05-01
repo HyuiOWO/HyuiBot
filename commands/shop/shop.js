@@ -1,35 +1,52 @@
 const { EmbedBuilder } = require('discord.js');
-
-const SHOP_ITEMS = [
-    { id: 'gem', name: '💎 Đá quý', price: 5000, description: 'Đá quý để mua vật phẩm VIP' },
-    { id: 'ticket', name: '🎫 Vé quay số', price: 1000, description: 'Dùng để quay thưởng đặc biệt' },
-    { id: 'vip1', name: '👑 VIP 1 ngày', price: 20000, description: 'Tăng tỉ lệ thắng 5% trong 1 ngày' },
-    { id: 'shield', name: '🛡️ Khiên bảo vệ', price: 3000, description: 'Bảo vệ khỏi bị cướp 1 lần' },
-    { id: 'luckypotion', name: '🍀 Bình may mắn', price: 2000, description: 'Tăng 10% tỉ lệ thắng trong 1 giờ' }
-];
+const db = require('../../database/db');
 
 module.exports = {
     name: 'shop',
     aliases: ['cuahang', 'store'],
     cooldown: 3,
     description: '🏪 Xem cửa hàng Hyui Casino',
-    
+
     async execute(message, args, client) {
+        const userId = message.author.id;
+        const inv = await db.getInventory(userId);
+        const shieldOwned = inv['shield'] || 0;
+
+        // Tính đã mua khiên hôm nay
+        const user = await db.getUserAsync(userId);
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const boughtToday = (user.shield_bought_date === todayStr) ? (user.shield_bought_today || 0) : 0;
+        const canBuyMore = Math.max(0, 3 - boughtToday);
+
         const embed = new EmbedBuilder()
             .setTitle('🏪 CỬA HÀNG HYUI CASINO')
             .setColor('#ffd700')
             .setThumbnail('https://media.tenor.com/cX6x9QKz0Y4AAAAAC/shop.gif')
             .setDescription('Dùng `hyui buy <item>` để mua hàng.\n━━━━━━━━━━━━━━━━━━━━')
-            .setFooter({ text: 'Hyui Casino', iconURL: client.user.displayAvatarURL() });
-        
-        SHOP_ITEMS.forEach(item => {
-            embed.addFields({
-                name: `${item.name} - ${item.price.toLocaleString()} xu`,
-                value: `${item.description}\nID: \`${item.id}\``,
-                inline: false
-            });
-        });
-        
+            .addFields(
+                {
+                    name: '🛡️ Khiên Bảo Vệ — 3,000 xu',
+                    value: [
+                        'Bảo vệ khỏi bị cướp 1 lần (tự động kích hoạt)',
+                        `ID: \`shield\``,
+                        `📦 Bạn đang có: **${shieldOwned}/3** khiên`,
+                        `🛒 Còn có thể mua hôm nay: **${canBuyMore}/3**`
+                    ].join('\n'),
+                    inline: false
+                },
+                {
+                    name: '🚧 Đang Bảo Trì',
+                    value: [
+                        '💎 Đá quý — *Đang bảo trì*',
+                        '🎫 Vé quay số — *Đang bảo trì*',
+                        '👑 VIP 1 ngày — *Đang bảo trì*',
+                        '🍀 Bình may mắn — *Đang bảo trì*',
+                    ].join('\n'),
+                    inline: false
+                }
+            )
+            .setFooter({ text: 'Hyui Casino • Giới hạn 3 khiên/ngày | Max 3 khiên trong túi', iconURL: client.user.displayAvatarURL() });
+
         await message.reply({ embeds: [embed] });
     }
 };
