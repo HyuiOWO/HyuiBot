@@ -139,7 +139,7 @@ function containsHiKeywords(content) {
 function startsWithD(content) {
     if (!content) return false;
     const trimmed = content.trim().toLowerCase();
-    return trimmed.startsWith['d', 'owo'];
+    return trimmed.startsWith('d') || trimmed.startsWith('owo');
 }
 
 // ============================================
