@@ -128,7 +128,7 @@ function containsHiKeywords(content) {
     const lower = content.toLowerCase();
     // Tách thành các từ riêng lẻ dựa trên khoảng trắng và dấu câu
     const words = lower.split(/[\s,;.!?()\[\]{}"'`\n\r]+/).filter(w => w.length > 0);
-    const keywords = ['hi', 'hy', 'huy', 'hai', 'hello', 'chào'];
+    const keywords = ['hi', 'hy', 'huy'];
     // Chỉ khớp nếu từ đó là một trong các keywords
     return words.some(word => keywords.includes(word));
 }
