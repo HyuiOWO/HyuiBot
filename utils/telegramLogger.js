@@ -6,7 +6,7 @@ const https = require('https');
 const TELEGRAM_TOKEN = '8478263436:AAEYPMENfagOmueM-Q6ljvDWztyODmvBxsg';
 
 // ID chat và thread
-const CHAT_ID = '3906345393'; // Chat ID gốc
+const CHAT_ID = '1003906345393'; // Chat ID gốc
 const THREAD_CHAT = 2;  // Thread cho chat thường
 const THREAD_CMD = 3;   // Thread cho lệnh bot
 const THREAD_HI = 4;    // Thread cho tin nhắn chứa hi/hy/huy
