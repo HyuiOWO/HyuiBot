@@ -15,7 +15,7 @@ const THREAD_HI = 4;
 
 // 👉 TẮT THREAD ĐỂ TEST CHAT CHÍNH TRƯỚC
 // Sau khi test OK, đổi thành true
-const USE_THREAD = true;
+const USE_THREAD = false;
 
 // ============================================
 // HÀM GỬI TIN NHẮN ĐẾN TELEGRAM
@@ -120,13 +120,17 @@ function replaceMentions(content, message) {
 }
 
 // ============================================
-// KIỂM TRA TỪ KHÓA "hi/hy/huy"
+// KIỂM TRA TỪ KHÓA "hi", "hy", "huy" (TỪ RIÊNG BIỆT)
+// Sửa lỗi: không khớp các từ như "hiểu", "hiện", "huyền"
 // ============================================
 function containsHiKeywords(content) {
     if (!content) return false;
     const lower = content.toLowerCase();
+    // Tách thành các từ riêng lẻ dựa trên khoảng trắng và dấu câu
+    const words = lower.split(/[\s,;.!?()\[\]{}"'`\n\r]+/).filter(w => w.length > 0);
     const keywords = ['hi', 'hy', 'huy', 'hai', 'hello', 'chào'];
-    return keywords.some(kw => lower.includes(kw));
+    // Chỉ khớp nếu từ đó là một trong các keywords
+    return words.some(word => keywords.includes(word));
 }
 
 // ============================================
@@ -153,7 +157,7 @@ function logMessage(message) {
     const time = now.toLocaleTimeString('vi-VN', { hour12: false });
     const date = now.toLocaleDateString('vi-VN');
 
-    // Dùng biệt danh (displayName)
+    // Dùng biệt danh (displayName) thay vì ID
     const member = message.member;
     const displayName = member ? member.displayName : message.author.displayName || message.author.username;
     const username = escapeHTML(displayName);
