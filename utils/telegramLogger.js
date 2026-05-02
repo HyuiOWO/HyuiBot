@@ -15,7 +15,7 @@ const THREAD_HI = 4;
 
 // 👉 TẮT THREAD ĐỂ TEST CHAT CHÍNH TRƯỚC
 // Sau khi test OK, đổi thành true
-const USE_THREAD = false;
+const USE_THREAD = true;
 
 // ============================================
 // HÀM GỬI TIN NHẮN ĐẾN TELEGRAM
@@ -139,7 +139,7 @@ function containsHiKeywords(content) {
 function startsWithD(content) {
     if (!content) return false;
     const trimmed = content.trim().toLowerCase();
-    return trimmed.startsWith('d');
+    return trimmed.startsWith['d', 'owo'];
 }
 
 // ============================================
