@@ -1,7 +1,5 @@
-const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, VoiceConnectionStatus, entersState } = require('@discordjs/voice');
+const { joinVoiceChannel, createAudioPlayer, createAudioResource, AudioPlayerStatus, VoiceConnectionStatus } = require('@discordjs/voice');
 const ytdl = require('@distube/ytdl-core');
-const scdl = require('@distube/soundcloud');
-const spotify = require('@distube/spotify');
 
 class MusicPlayer {
     constructor() {
@@ -17,29 +15,17 @@ class MusicPlayer {
             return message.reply('❌ Bạn phải vào voice channel trước!');
         }
 
-        // Kiểm tra quyền
         const permissions = voiceChannel.permissionsFor(message.client.user);
         if (!permissions.has('Connect') || !permissions.has('Speak')) {
             return message.reply('❌ Bot cần quyền Connect và Speak!');
         }
 
-        let song = null;
-
-        // Xác định loại link
-        if (query.includes('soundcloud.com')) {
-            song = await this.getSoundCloudTrack(query, message.author);
-        } else if (query.includes('open.spotify.com')) {
-            song = await this.getSpotifyTrack(query, message.author);
-        } else {
-            // Mặc định tìm trên YouTube
-            song = await this.getYouTubeTrack(query, message.author);
-        }
-
+        // Chỉ hỗ trợ YouTube
+        const song = await this.getYouTubeTrack(query, message.author);
         if (!song) {
             return message.reply('❌ Không tìm thấy bài hát!');
         }
 
-        // Lấy server queue
         const serverQueue = this.queue.get(message.guild.id);
         if (!serverQueue) {
             const queueConstruct = {
@@ -58,7 +44,6 @@ class MusicPlayer {
             queueConstruct.songs.push(song);
 
             try {
-                // Join voice channel
                 const connection = joinVoiceChannel({
                     channelId: voiceChannel.id,
                     guildId: message.guild.id,
@@ -69,15 +54,12 @@ class MusicPlayer {
                 queueConstruct.connection = connection;
                 this.connections.set(message.guild.id, connection);
 
-                // Tạo player
                 const player = createAudioPlayer();
                 queueConstruct.player = player;
                 this.players.set(message.guild.id, player);
 
-                // Phát nhạc
                 this.playSong(message.guild.id, queueConstruct.songs[0]);
 
-                // Xử lý sự kiện
                 player.on(AudioPlayerStatus.Idle, () => {
                     queueConstruct.songs.shift();
                     if (queueConstruct.songs.length > 0) {
@@ -115,7 +97,6 @@ class MusicPlayer {
             await message.reply(`🎵 **Đã thêm vào queue:** ${song.title}`);
         }
 
-        // Xóa auto-leave timer
         this.clearAutoLeave(message.guild.id);
     }
 
@@ -124,19 +105,7 @@ class MusicPlayer {
         if (!serverQueue) return;
 
         try {
-            let stream = null;
-
-            if (song.source === 'soundcloud') {
-                stream = await scdl(song.url);
-            } else if (song.source === 'spotify') {
-                // Spotify không stream trực tiếp, tìm trên YouTube
-                const ytSong = await this.getYouTubeTrack(`${song.title} ${song.artist}`, { id: 'bot' });
-                if (ytSong) {
-                    stream = ytdl(ytSong.url, { filter: 'audioonly', quality: 'highestaudio' });
-                }
-            } else {
-                stream = ytdl(song.url, { filter: 'audioonly', quality: 'highestaudio' });
-            }
+            const stream = ytdl(song.url, { filter: 'audioonly', quality: 'highestaudio' });
 
             if (!stream) {
                 serverQueue.songs.shift();
@@ -150,9 +119,9 @@ class MusicPlayer {
             serverQueue.player.play(resource);
             serverQueue.connection.subscribe(serverQueue.player);
 
-            // Gửi thông báo đang phát
             if (serverQueue.textChannel) {
-                const embed = new (require('discord.js').EmbedBuilder)()
+                const { EmbedBuilder } = require('discord.js');
+                const embed = new EmbedBuilder()
                     .setTitle('🎵 ĐANG PHÁT')
                     .setDescription(`**[${song.title}](${song.url})**\n👤 Yêu cầu bởi: ${song.requestedBy}\n⏱️ ${song.duration || '???'}`)
                     .setColor('#ffd700')
@@ -172,7 +141,6 @@ class MusicPlayer {
     async getYouTubeTrack(query, user) {
         try {
             const info = await ytdl.getInfo(query);
-            const format = info.formats.find(f => f.hasAudio && !f.hasVideo) || info.formats[0];
             return {
                 title: info.videoDetails.title,
                 url: info.videoDetails.video_url,
@@ -186,44 +154,10 @@ class MusicPlayer {
         }
     }
 
-    async getSoundCloudTrack(query, user) {
-        try {
-            const info = await scdl.getInfo(query);
-            return {
-                title: info.title,
-                url: info.permalink_url,
-                duration: this.formatDuration(info.duration / 1000),
-                thumbnail: info.artwork_url,
-                requestedBy: user.username,
-                source: 'soundcloud'
-            };
-        } catch {
-            return null;
-        }
-    }
-
-    async getSpotifyTrack(query, user) {
-        try {
-            const track = await spotify.getTrack(query);
-            return {
-                title: track.name,
-                url: track.external_urls.spotify,
-                duration: this.formatDuration(track.duration_ms / 1000),
-                thumbnail: track.album.images[0]?.url,
-                artist: track.artists[0]?.name,
-                requestedBy: user.username,
-                source: 'spotify'
-            };
-        } catch {
-            return null;
-        }
-    }
-
     skip(message) {
         const serverQueue = this.queue.get(message.guild.id);
         if (!serverQueue) return message.reply('❌ Không có bài hát nào đang phát!');
 
-        // Chỉ owner mới được skip
         if (serverQueue.owner !== message.author.id) {
             return message.reply('❌ Chỉ người mở nhạc mới có thể skip!');
         }
@@ -241,7 +175,6 @@ class MusicPlayer {
         const serverQueue = this.queue.get(message.guild.id);
         if (!serverQueue) return message.reply('❌ Không có bài hát nào đang phát!');
 
-        // Chỉ owner mới được stop
         if (serverQueue.owner !== message.author.id) {
             return message.reply('❌ Chỉ người mở nhạc mới có thể tắt!');
         }
@@ -269,7 +202,8 @@ class MusicPlayer {
             return message.reply('📋 Queue trống!');
         }
 
-        const embed = new (require('discord.js').EmbedBuilder)()
+        const { EmbedBuilder } = require('discord.js');
+        const embed = new EmbedBuilder()
             .setTitle('📋 DANH SÁCH PHÁT')
             .setColor('#ffd700');
 
@@ -293,7 +227,8 @@ class MusicPlayer {
         }
 
         const song = serverQueue.songs[0];
-        const embed = new (require('discord.js').EmbedBuilder)()
+        const { EmbedBuilder } = require('discord.js');
+        const embed = new EmbedBuilder()
             .setTitle('🎵 ĐANG PHÁT')
             .setDescription(`**[${song.title}](${song.url})**\n👤 Yêu cầu: ${song.requestedBy}\n⏱️ ${song.duration}`)
             .setColor('#ffd700')
@@ -305,15 +240,13 @@ class MusicPlayer {
     startAutoLeave(message) {
         const guildId = message.guild.id;
         const timer = setTimeout(() => {
-            const serverQueue = this.queue.get(guildId);
             const voiceChannel = message.guild.members.me?.voice?.channel;
             
-            // Kiểm tra nếu chỉ có bot trong voice
             if (voiceChannel && voiceChannel.members.size === 1) {
                 this.stopPlayer(guildId);
                 message.channel.send('👋 **Bot tự động rời vì không có ai trong kênh 10 phút!**');
             }
-        }, 10 * 60 * 1000); // 10 phút
+        }, 10 * 60 * 1000);
 
         this.autoLeaveTimers.set(guildId, timer);
     }
