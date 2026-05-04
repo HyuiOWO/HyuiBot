@@ -1,7 +1,7 @@
 {
   "name": "hyui-casino",
   "version": "2.0.0",
-  "description": "Discord Casino Bot with farming, quests, levels, and dragon balls",
+  "description": "Discord Casino Bot with farming, quests, levels, music, and dragon balls",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -9,15 +9,28 @@
   },
   "dependencies": {
     "@discordjs/rest": "^2.0.0",
+    "@discordjs/voice": "^0.16.0",
+    "@distube/ytdl-core": "^4.13.0",
+    "@distube/soundcloud": "^1.3.0",
+    "@distube/spotify": "^1.6.0",
     "discord-api-types": "^0.37.0",
     "discord.js": "^14.14.1",
+    "ffmpeg-static": "^5.2.0",
+    "libsodium-wrappers": "^0.7.13",
     "mongoose": "^8.0.0",
-    "node-cron": "^3.0.3"
+    "node-cron": "^3.0.3",
+    "play-dl": "^1.9.7"
   },
   "engines": {
     "node": ">=18.0.0"
   },
-  "keywords": ["discord", "bot", "casino", "farming"],
+  "keywords": [
+    "discord",
+    "bot",
+    "casino",
+    "farming",
+    "music"
+  ],
   "author": "Hyui",
   "license": "MIT"
 }
