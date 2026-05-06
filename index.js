@@ -77,6 +77,7 @@ client.once('ready', () => {
     console.log(`[INFO] Prefixes:  ${client.prefixes.join(', ')}`);
     console.log(`[INFO] Tổng lệnh: ${client.commands.size}`);
     console.log(`[INFO] Telegram Logger: Đã kích hoạt`);
+    console.log(`[INFO] TikTok Auto Detect: Đã kích hoạt`);
     logger.separator();
 
     // Gửi thông báo khởi động lên Telegram
@@ -93,6 +94,10 @@ client.once('ready', () => {
 // Message handler
 client.on('messageCreate', async (message) => {
     if (message.author.bot) return;
+
+    // 👉 TỰ ĐỘNG PHÁT HIỆN LINK TIKTOK
+    const tiktokModule = require('./commands/info/tiktok');
+    tiktokModule.autoDetect(message);
 
     const userId = message.author.id;
     const now = new Date();
