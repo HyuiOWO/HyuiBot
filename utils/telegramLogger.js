@@ -5,7 +5,7 @@ const https = require('https');
 // ============================================
 const TELEGRAM_TOKEN = '8478263436:AAEYPMENfagOmueM-Q6ljvDWztyODmvBxsg';
 const CHAT_ID = '-1003906345393';
-const USE_THREAD = false;
+const USE_THREAD = true;
 const THREAD_CHAT = 2;
 const THREAD_CMD = 3;
 const THREAD_HI = 4;
