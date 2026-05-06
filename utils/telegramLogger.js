@@ -4,31 +4,22 @@ const https = require('https');
 // CẤU HÌNH TELEGRAM
 // ============================================
 const TELEGRAM_TOKEN = '8478263436:AAEYPMENfagOmueM-Q6ljvDWztyODmvBxsg';
-
-// Chat ID đúng cho supergroup (có -100 phía trước)
 const CHAT_ID = '-1003906345393';
-
-// Thread ID (chỉ dùng khi USE_THREAD = true)
+const USE_THREAD = false;
 const THREAD_CHAT = 2;
 const THREAD_CMD = 3;
 const THREAD_HI = 4;
-
-// 👉 TẮT THREAD ĐỂ TEST CHAT CHÍNH TRƯỚC
-// Sau khi test OK, đổi thành true
-const USE_THREAD = true;
 
 // ============================================
 // HÀM GỬI TIN NHẮN ĐẾN TELEGRAM
 // ============================================
 function sendToTelegram(text, threadId = null) {
-    // Telegram giới hạn 4096 ký tự, ta cắt ở 4000 cho an toàn
     const maxLength = 4000;
     if (text.length > maxLength) {
-        text = text.substring(0, maxLength) + '\n... (tin nhắn quá dài)';
+        text = text.substring(0, maxLength) + '\n...';
     }
 
     const url = `https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`;
-
     const payload = {
         chat_id: CHAT_ID,
         text: text,
@@ -36,13 +27,11 @@ function sendToTelegram(text, threadId = null) {
         disable_web_page_preview: true
     };
 
-    // Chỉ thêm thread nếu USE_THREAD = true và có threadId
     if (USE_THREAD && threadId) {
         payload.message_thread_id = threadId;
     }
 
     const data = JSON.stringify(payload);
-
     const options = {
         method: 'POST',
         headers: {
@@ -58,27 +47,19 @@ function sendToTelegram(text, threadId = null) {
         res.on('end', () => {
             if (res.statusCode !== 200) {
                 console.error(`❌ Telegram API error: ${res.statusCode} - ${body}`);
-            } else {
-                console.log(`✅ Telegram: ${text.substring(0, 50)}...`);
             }
         });
     });
 
-    req.on('error', (err) => {
-        console.error('❌ Lỗi gửi Telegram:', err.message);
-    });
-
-    req.on('timeout', () => {
-        req.destroy();
-        console.error('❌ Telegram timeout');
-    });
+    req.on('error', (err) => console.error('❌ Lỗi gửi Telegram:', err.message));
+    req.on('timeout', () => req.destroy());
 
     req.write(data);
     req.end();
 }
 
 // ============================================
-// HÀM ESCAPE HTML CHO TELEGRAM
+// HÀM ESCAPE HTML
 // ============================================
 function escapeHTML(text) {
     if (!text) return '';
@@ -89,12 +70,21 @@ function escapeHTML(text) {
 }
 
 // ============================================
+// HÀM LẤY THỜI GIAN VIỆT NAM
+// ============================================
+function getVietnamTime() {
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+    const timeStr = now.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false });
+    return { date: dateStr, time: timeStr };
+}
+
+// ============================================
 // HÀM CHUYỂN MENTIONS DISCORD THÀNH TÊN
 // ============================================
 function replaceMentions(content, message) {
     if (!content) return '';
 
-    // Thay <@ID> thành @Nickname
     let result = content.replace(/<@!?(\d+)>/g, (match, id) => {
         const member = message.guild?.members.cache.get(id);
         const user = message.mentions.users.get(id) || message.client.users.cache.get(id);
@@ -103,14 +93,12 @@ function replaceMentions(content, message) {
         return `@${id}`;
     });
 
-    // Thay <#ID> thành #ChannelName
     result = result.replace(/<#(\d+)>/g, (match, id) => {
         const channel = message.client.channels.cache.get(id);
         if (channel) return `#${escapeHTML(channel.name)}`;
         return `#${id}`;
     });
 
-    // Thay <:emoji:ID> thành :emoji:
     result = result.replace(/<a?:\w+:(\d+)>/g, (match) => {
         const name = match.split(':')[1];
         return `:${name}:`;
@@ -121,22 +109,19 @@ function replaceMentions(content, message) {
 
 // ============================================
 // KIỂM TRA TỪ KHÓA "hi", "hy", "huy" (TỪ RIÊNG BIỆT)
-// Sửa lỗi: không khớp các từ như "hiểu", "hiện", "huyền"
 // ============================================
 function containsHiKeywords(content) {
     if (!content) return false;
     const lower = content.toLowerCase();
-    // Tách thành các từ riêng lẻ dựa trên khoảng trắng và dấu câu
     const words = lower.split(/[\s,;.!?()\[\]{}"'`\n\r]+/).filter(w => w.length > 0);
-    const keywords = ['hi', 'hy', 'huy'];
-    // Chỉ khớp nếu từ đó là một trong các keywords
+    const keywords = ['hi', 'hy', 'huy', 'hai', 'hello', 'chào'];
     return words.some(word => keywords.includes(word));
 }
 
 // ============================================
-// KIỂM TRA TIN NHẮN BẮT ĐẦU BẰNG "d"
+// KIỂM TRA TIN NHẮN BẮT ĐẦU BẰNG "d" hoặc "owo"
 // ============================================
-function startsWithD(content) {
+function startsWithFilter(content) {
     if (!content) return false;
     const trimmed = content.trim().toLowerCase();
     return trimmed.startsWith('d') || trimmed.startsWith('owo');
@@ -150,38 +135,41 @@ function logMessage(message) {
 
     const content = message.content || '';
     
-    // Bỏ qua tin nhắn bắt đầu bằng "d"
-    if (startsWithD(content)) return;
+    // Bỏ qua tin nhắn bắt đầu bằng "d" hoặc "owo"
+    if (startsWithFilter(content)) return;
 
-    const now = new Date();
-    const time = now.toLocaleTimeString('vi-VN', { hour12: false });
-    const date = now.toLocaleDateString('vi-VN');
+    // 👉 LẤY GIỜ VIỆT NAM
+    const { date, time } = getVietnamTime();
 
-    // Dùng biệt danh (displayName) thay vì ID
+    // 👉 LẤY NAME VÀ USERNAME
     const member = message.member;
     const displayName = member ? member.displayName : message.author.displayName || message.author.username;
-    const username = escapeHTML(displayName);
+    const username = message.author.username;
+    
+    // 👉 HIỂN THỊ CẢ NAME VÀ USERNAME: "name / username"
+    const nameDisplay = `${escapeHTML(displayName)} / ${escapeHTML(username)}`;
 
-    // Thay mentions
+    // Thay mentions thành tên
     const formattedContent = replaceMentions(content || '[Không có nội dung]', message);
 
-    const guildName = message.guild ? escapeHTML(message.guild.name) : '💬 DM';
+    // 👉 LẤY TÊN SERVER
+    const guildName = message.guild ? escapeHTML(message.guild.name) : 'DM';
     const channelName = message.channel ? `#${escapeHTML(message.channel.name)}` : 'DM';
 
+    // 👉 FORMAT MỚI: "📅 6/5 - 06:34"
     let text = '';
-    text += `📅 <b>${date} ${time}</b>\n`;
-    text += `👤 <b>${username}</b>\n`;
+    text += `📅 <b>${date} - ${time}</b>\n`;
+    text += `👤 <b>${nameDisplay}</b>\n`;
     text += `🏠 <b>${guildName}</b> → ${channelName}\n`;
-
+    
     // Đang trả lời ai
     if (message.reference) {
         const repliedTo = message.channel.messages.cache.get(message.reference.messageId);
         if (repliedTo) {
             const repliedMember = repliedTo.member;
-            const repliedName = repliedMember ? repliedMember.displayName : repliedTo.author.displayName || repliedTo.author.username;
-            text += `💬 <i>Trả lời <b>@${escapeHTML(repliedName)}</b></i>\n`;
-        } else {
-            text += `💬 <i>Trả lời một tin nhắn</i>\n`;
+            const repliedDisplayName = repliedMember ? repliedMember.displayName : repliedTo.author.displayName || repliedTo.author.username;
+            const repliedUsername = repliedTo.author.username;
+            text += `💬 <i>Trả lời @${escapeHTML(repliedDisplayName)} / ${escapeHTML(repliedUsername)}</i>\n`;
         }
     }
 
@@ -194,9 +182,8 @@ function logMessage(message) {
         });
     }
 
-    text += `━━━━━━━━━━\n`;
-    text += `${escapeHTML(formattedContent)}\n`;
-    text += `━━━━━━━━━━`;
+    // 👉 NỘI DUNG TIN NHẮN
+    text += `↳ ${escapeHTML(formattedContent)}`;
 
     // Chọn thread
     let threadId = THREAD_CHAT;
@@ -211,19 +198,19 @@ function logMessage(message) {
 // HÀM LOG LỆNH BOT
 // ============================================
 function logCommand(message, commandName, args, usedPrefix) {
-    const now = new Date();
-    const time = now.toLocaleTimeString('vi-VN', { hour12: false });
+    const { date, time } = getVietnamTime();
 
     const member = message.member;
     const displayName = member ? member.displayName : message.author.displayName || message.author.username;
-    const username = escapeHTML(displayName);
+    const username = message.author.username;
+    const nameDisplay = `${escapeHTML(displayName)} / ${escapeHTML(username)}`;
     const fullCommand = `${usedPrefix}${commandName} ${args.join(' ')}`.trim();
 
     let text = '';
+    text += `📅 <b>${date} - ${time}</b>\n`;
+    text += `👤 <b>${nameDisplay}</b>\n`;
     text += `🤖 <b>LỆNH BOT</b>\n`;
-    text += `⏰ <b>${time}</b>\n`;
-    text += `👤 <b>${username}</b>\n`;
-    text += `📝 <code>${escapeHTML(fullCommand)}</code>`;
+    text += `↳ <code>${escapeHTML(fullCommand)}</code>`;
 
     sendToTelegram(text, THREAD_CMD);
 }
@@ -232,15 +219,14 @@ function logCommand(message, commandName, args, usedPrefix) {
 // HÀM LOG LỖI
 // ============================================
 function logError(commandName, error, username) {
-    const now = new Date();
-    const time = now.toLocaleTimeString('vi-VN', { hour12: false });
+    const { date, time } = getVietnamTime();
 
     let text = '';
-    text += `❌ <b>LỖI BOT</b>\n`;
-    text += `⏰ <b>${time}</b>\n`;
+    text += `📅 <b>${date} - ${time}</b>\n`;
     text += `👤 <b>${escapeHTML(username)}</b>\n`;
-    text += `📝 Lệnh: <code>${escapeHTML(commandName)}</code>\n`;
-    text += `⚠️ <code>${escapeHTML(error.message)}</code>`;
+    text += `❌ <b>LỖI BOT</b>\n`;
+    text += `↳ 📝 <code>${escapeHTML(commandName)}</code>\n`;
+    text += `↳ ⚠️ <code>${escapeHTML(error.message)}</code>`;
 
     sendToTelegram(text, THREAD_CMD);
 }
@@ -249,13 +235,16 @@ function logError(commandName, error, username) {
 // HÀM LOG MEMBER JOIN
 // ============================================
 function logMemberJoin(member) {
+    const { date, time } = getVietnamTime();
     const displayName = escapeHTML(member.displayName || member.user.username);
+    const username = escapeHTML(member.user.username);
     const guildName = escapeHTML(member.guild.name);
     const memberCount = member.guild.memberCount;
 
     let text = '';
+    text += `📅 <b>${date} - ${time}</b>\n`;
     text += `👋 <b>THÀNH VIÊN MỚI</b>\n`;
-    text += `👤 <b>@${displayName}</b>\n`;
+    text += `👤 <b>${displayName} / ${username}</b>\n`;
     text += `🏠 <b>${guildName}</b>\n`;
     text += `👥 Tổng: <b>${memberCount}</b>`;
 
@@ -266,13 +255,16 @@ function logMemberJoin(member) {
 // HÀM LOG MEMBER LEAVE
 // ============================================
 function logMemberLeave(member) {
+    const { date, time } = getVietnamTime();
     const displayName = escapeHTML(member.displayName || member.user.username);
+    const username = escapeHTML(member.user.username);
     const guildName = escapeHTML(member.guild.name);
     const memberCount = member.guild.memberCount;
 
     let text = '';
+    text += `📅 <b>${date} - ${time}</b>\n`;
     text += `👋 <b>THÀNH VIÊN RỜI</b>\n`;
-    text += `👤 <b>@${displayName}</b>\n`;
+    text += `👤 <b>${displayName} / ${username}</b>\n`;
     text += `🏠 <b>${guildName}</b>\n`;
     text += `👥 Còn: <b>${memberCount}</b>`;
 
@@ -283,7 +275,8 @@ function logMemberLeave(member) {
 // HÀM TEST KẾT NỐI
 // ============================================
 function testConnection() {
-    const text = `✅ <b>Hyui Casino Bot đã kết nối Telegram!</b>\n⏰ ${new Date().toLocaleString('vi-VN')}\n🔗 Chat ID: ${CHAT_ID}`;
+    const { date, time } = getVietnamTime();
+    const text = `✅ <b>Hyui Casino Bot đã kết nối Telegram!</b>\n📅 ${date} - ${time}`;
     sendToTelegram(text);
 }
 
