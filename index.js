@@ -5,7 +5,7 @@ const logger = require('./utils/console');
 const { connectDB } = require('./database/mongodb');
 
 // 👉 KHỞI ĐỘNG WEB SERVER (Cho Render)
-require('./server.js');
+const { setClient } = require('./server.js');
 
 // 👉 KHỞI ĐỘNG TELEGRAM LOGGER
 const telegramLogger = require('./utils/telegramLogger');
@@ -79,6 +79,9 @@ client.once('ready', () => {
     console.log(`[INFO] Telegram Logger: Đã kích hoạt`);
     console.log(`[INFO] TikTok Auto Detect: Đã kích hoạt`);
     logger.separator();
+
+    // 👉 SET CLIENT CHO WEB SERVER
+    setClient(client);
 
     // Gửi thông báo khởi động lên Telegram
     telegramLogger.sendToTelegram(`✅ <b>Hyui Casino Bot đã khởi động!</b>\n⏰ ${new Date().toLocaleString('vi-VN')}\n📊 ${client.commands.size} lệnh đã sẵn sàng`);
