@@ -20,20 +20,21 @@ module.exports = {
 
     async execute(message, args, client) {
         const userId = message.author.id;
-        const now = Date.now(); // 👉 Dùng timestamp number thay vì Date object
+        const now = Date.now();
+        const cooldownTime = 60 * 60 * 1000; // 1 giờ
         
-        // Lấy user từ MongoDB
+        // 👉 Lấy user từ MongoDB
         let user = await User.findOne({ userId });
         if (!user) {
             user = await User.create({ userId });
         }
 
-        // 👉 Kiểm tra cooldown 1 giờ (3600000 ms)
-        const lastWork = user.lastWork || 0;
-        const cooldownTime = 60 * 60 * 1000; // 1 giờ = 3600000ms
-        
-        if (lastWork && (now - lastWork) < cooldownTime) {
-            const remaining = cooldownTime - (now - lastWork);
+        // 👉 DEBUG: Log để kiểm tra
+        console.log(`[WORK] User: ${userId}, lastWork: ${user.lastWork}, now: ${now}, diff: ${now - (user.lastWork || 0)}`);
+
+        // 👉 KIỂM TRA COOLDOWN (sửa logic)
+        if (user.lastWork && user.lastWork > 0 && (now - user.lastWork) < cooldownTime) {
+            const remaining = cooldownTime - (now - user.lastWork);
             const minutes = Math.floor(remaining / 60000);
             const seconds = Math.floor((remaining % 60000) / 1000);
             return message.reply(`⏳ Bạn đã làm việc rồi! Nghỉ ngơi **${minutes}m ${seconds}s** nữa nhé!`);
@@ -43,8 +44,8 @@ module.exports = {
         const amount = Math.floor(Math.random() * (job.max - job.min + 1)) + job.min;
         const newBalance = (user.balance || 0) + amount;
 
-        // 👉 Lưu lastWork dạng timestamp number
-        await User.findOneAndUpdate(
+        // 👉 LƯU lastWork = now (timestamp number)
+        const updateResult = await User.findOneAndUpdate(
             { userId },
             { 
                 $set: { 
@@ -52,8 +53,10 @@ module.exports = {
                     lastWork: now
                 } 
             },
-            { upsert: true }
+            { upsert: true, new: true } // 👈 Thêm `new: true` để trả về document đã update
         );
+        
+        console.log(`[WORK] Đã lưu lastWork: ${updateResult.lastWork}`); // DEBUG
 
         const embed = new EmbedBuilder()
             .setTitle('💼 LÀM VIỆC - HYUI CASINO')
