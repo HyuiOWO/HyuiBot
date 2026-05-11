@@ -1,5 +1,5 @@
 const { EmbedBuilder } = require('discord.js');
-const { User } = require('../../database/mongodb');
+const db = require('../../database/db');
 const { addDragonBall } = require('../../utils/dragonBallManager');
 
 const JOBS = [
@@ -14,49 +14,32 @@ const JOBS = [
 module.exports = {
     name: 'work',
     aliases: ['lamviec', 'job'],
-    cooldown: 600,
+    cooldown: 5,
     description: '💼 Làm việc để kiếm tiền (1 giờ/lần)',
     examples: ['work'],
 
     async execute(message, args, client) {
         const userId = message.author.id;
-        const now = Date.now();
-        const cooldownTime = 60 * 60 * 1000; // 1 giờ
-        
-        // 👉 Lấy user từ MongoDB
-        let user = await User.findOne({ userId });
-        if (!user) {
-            user = await User.create({ userId });
-        }
+        const user = await db.getUserAsync(userId);
+        const now = new Date();
+        const lastWork = user.lastWork ? new Date(user.lastWork) : null;
 
-        // 👉 DEBUG: Log để kiểm tra
-        console.log(`[WORK] User: ${userId}, lastWork: ${user.lastWork}, now: ${now}, diff: ${now - (user.lastWork || 0)}`);
-
-        // 👉 KIỂM TRA COOLDOWN (sửa logic)
-        if (user.lastWork && user.lastWork > 0 && (now - user.lastWork) < cooldownTime) {
-            const remaining = cooldownTime - (now - user.lastWork);
+        // 👉 Kiểm tra cooldown 1 giờ
+        if (lastWork && (now - lastWork) < 60 * 60 * 1000) {
+            const remaining = 60 * 60 * 1000 - (now - lastWork);
             const minutes = Math.floor(remaining / 60000);
-            const seconds = Math.floor((remaining % 60000) / 1000);
-            return message.reply(`⏳ Bạn đã làm việc rồi! Nghỉ ngơi **${minutes}m ${seconds}s** nữa nhé!`);
+            return message.reply(`⏳ Bạn đã làm việc rồi! Nghỉ ngơi **${minutes} phút** nữa nhé!`);
         }
 
         const job = JOBS[Math.floor(Math.random() * JOBS.length)];
         const amount = Math.floor(Math.random() * (job.max - job.min + 1)) + job.min;
-        const newBalance = (user.balance || 0) + amount;
+        const newBalance = (user.balance || 1000) + amount;
 
-        // 👉 LƯU lastWork = now (timestamp number)
-        const updateResult = await User.findOneAndUpdate(
-            { userId },
-            { 
-                $set: { 
-                    balance: newBalance,
-                    lastWork: now
-                } 
-            },
-            { upsert: true, new: true } // 👈 Thêm `new: true` để trả về document đã update
-        );
-        
-        console.log(`[WORK] Đã lưu lastWork: ${updateResult.lastWork}`); // DEBUG
+        // 👉 Lưu lastWork dạng ISO string (giống crime.js)
+        await db.updateUser(userId, {
+            balance: newBalance,
+            lastWork: now.toISOString()
+        });
 
         const embed = new EmbedBuilder()
             .setTitle('💼 LÀM VIỆC - HYUI CASINO')
