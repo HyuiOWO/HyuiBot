@@ -22,18 +22,21 @@ module.exports = {
         const userId = message.author.id;
         const user = await db.getUserAsync(userId);
         const now = new Date();
-        const lastBeg = user.last_beg ? new Date(user.last_beg) : null;
+        const lastBeg = user.lastBeg ? new Date(user.lastBeg) : null;
 
         if (lastBeg && (now - lastBeg) < 5 * 60 * 1000) {
             const remaining = 5 * 60 * 1000 - (now - lastBeg);
-            return message.reply(`⏳ Đợi **${Math.floor(remaining / 60000)}m ${Math.floor((remaining % 60000) / 1000)}s** nữa mới được ăn xin tiếp!`);
+            const minutes = Math.floor(remaining / 60000);
+            const seconds = Math.floor((remaining % 60000) / 1000);
+            return message.reply(`⏳ Đợi **${minutes}m ${seconds}s** nữa mới được ăn xin tiếp!`);
         }
 
         const response = RESPONSES[Math.floor(Math.random() * RESPONSES.length)];
         const amount = response.positive ? Math.floor(Math.random() * 91) + 10 : 0;
-        const newBalance = (user.balance || 1000) + amount;
+        // 👉 Sửa lỗi cộng 1000: lấy đúng balance hiện tại (có thể là 0)
+        const newBalance = user.balance + amount;
 
-        await db.updateUser(userId, { balance: newBalance, last_beg: now.toISOString() });
+        await db.updateUser(userId, { balance: newBalance, lastBeg: now.toISOString() });
 
         await message.reply({
             embeds: [new EmbedBuilder()
