@@ -20,34 +20,36 @@ module.exports = {
 
     async execute(message, args, client) {
         const userId = message.author.id;
+        const now = Date.now(); // 👉 Dùng timestamp number thay vì Date object
         
-        // 👉 Dùng MongoDB - tìm hoặc tạo user
+        // Lấy user từ MongoDB
         let user = await User.findOne({ userId });
         if (!user) {
             user = await User.create({ userId });
         }
 
-        const lastWork = user.lastWork ? new Date(user.lastWork) : null;
-        const now = new Date();
-        const cooldownTime = 60 * 60 * 1000; // 1 giờ
-
+        // 👉 Kiểm tra cooldown 1 giờ (3600000 ms)
+        const lastWork = user.lastWork || 0;
+        const cooldownTime = 60 * 60 * 1000; // 1 giờ = 3600000ms
+        
         if (lastWork && (now - lastWork) < cooldownTime) {
             const remaining = cooldownTime - (now - lastWork);
             const minutes = Math.floor(remaining / 60000);
-            return message.reply(`⏳ Bạn đã làm việc rồi! Nghỉ ngơi **${minutes} phút** nữa nhé!`);
+            const seconds = Math.floor((remaining % 60000) / 1000);
+            return message.reply(`⏳ Bạn đã làm việc rồi! Nghỉ ngơi **${minutes}m ${seconds}s** nữa nhé!`);
         }
 
         const job = JOBS[Math.floor(Math.random() * JOBS.length)];
         const amount = Math.floor(Math.random() * (job.max - job.min + 1)) + job.min;
+        const newBalance = (user.balance || 0) + amount;
 
-        // 👉 Cập nhật MongoDB
-        const newBalance = (user.balance || 1000) + amount;
+        // 👉 Lưu lastWork dạng timestamp number
         await User.findOneAndUpdate(
             { userId },
             { 
                 $set: { 
-                    balance: newBalance, 
-                    lastWork: now.toISOString() 
+                    balance: newBalance,
+                    lastWork: now
                 } 
             },
             { upsert: true }
@@ -63,7 +65,7 @@ module.exports = {
 
         await message.reply({ embeds: [embed] });
 
-        // 🐉 Ngọc Rồng 6 sao (30%) - 👉 THÊM await
+        // 🐉 Ngọc Rồng 6 sao (30%)
         if (Math.random() < 0.3) {
             const added = await addDragonBall(userId, 6);
             if (added) {
