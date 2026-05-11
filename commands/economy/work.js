@@ -14,7 +14,7 @@ const JOBS = [
 module.exports = {
     name: 'work',
     aliases: ['lamviec', 'job'],
-    cooldown: 5,
+    cooldown: 600,
     description: '💼 Làm việc để kiếm tiền (1 giờ/lần)',
     examples: ['work'],
 
