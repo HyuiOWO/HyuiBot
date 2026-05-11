@@ -10,10 +10,9 @@ module.exports = {
 
     async execute(message, args, client) {
         const userId = message.author.id;
-        const user = db.getUser(userId);
-
-        const lastWeekly = user.last_weekly ? new Date(user.last_weekly) : null;
+        const user = await db.getUserAsync(userId); // 👈 Thêm await
         const now = new Date();
+        const lastWeekly = user.lastWeekly ? new Date(user.lastWeekly) : null; // 👈 camelCase
         const cooldownTime = 7 * 24 * 60 * 60 * 1000;
 
         // Còn trong cooldown
@@ -37,9 +36,10 @@ module.exports = {
         const amount = Math.floor(Math.random() * 15001) + 5000;
         const newBalance = (user.balance || 1000) + amount;
 
-        db.updateUser(userId, {
+        // 👈 Dùng await và camelCase
+        await db.updateUser(userId, {
             balance: newBalance,
-            last_weekly: now.toISOString()
+            lastWeekly: now.toISOString()
         });
 
         const embed = new EmbedBuilder()
