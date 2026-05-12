@@ -17,14 +17,14 @@ module.exports = {
             return message.reply('❌ Vui lòng nhập slot cần tưới!\nVí dụ: `hyui water 0` hoặc `hyui water all`');
         }
         
-        const farm = getFarm(userId);
+        const farm = await getFarm(userId); // ✅ await
         
         // Kiểm tra bình tưới
         if ((farm.inventory.watering_cans || 0) < 1) {
             return message.reply('❌ Bạn không có bình tưới! Hãy mua ở `hyui shopfarm buy watering_can`');
         }
         
-        const result = waterPlant(userId, slot);
+        const result = await waterPlant(userId, slot); // ✅ await
         
         if (!result.success) {
             return message.reply(`❌ ${result.message}`);
