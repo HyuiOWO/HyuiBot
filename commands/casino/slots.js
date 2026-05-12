@@ -7,7 +7,7 @@ const antiAuto = require('../../utils/antiAuto');
 // Tên emoji trong server
 const EMOJI_NAMES = {
     'x2': 'x2',
-    'x2.5': 'x25',
+    'x2.5': 'x2.5',
     'x3': 'x3',
     'x4': 'x4',
     'x5': 'x5',
@@ -73,6 +73,22 @@ module.exports = {
         await loadEmojis(client);
 
         const userId = message.author.id;
+        
+        // 👉 KIỂM TRA CHỐNG AUTO-CLICK KHI DÙNG LỆNH
+        const check = antiAuto.recordCommand(userId);
+        
+        if (check.locked) {
+            let content = `🚨 **BỊ KHÓA!**\n🔍 Lý do: ${check.reason}\n⏰ Mở khóa sau: ${check.remainingText}`;
+            if (check.captchaCode) {
+                content += `\n\n🔑 **Mở khóa nhanh:** Nhập \`hyui xacminh ${check.captchaCode}\``;
+            }
+            return message.reply({ content });
+        }
+        
+        if (check.warning) {
+            await message.reply({ content: check.message });
+        }
+        
         const balance = await getBalance(userId);
         let bet = args[0]?.toLowerCase();
 
@@ -229,14 +245,19 @@ module.exports = {
 
         collector.on('collect', async i => {
             try {
-                // 👉 KIỂM TRA CHỐNG AUTO-CLICK
-                const check = antiAuto.recordClick(userId);
-                if (check.locked) {
-                    const status = antiAuto.checkStatus(userId);
-                    return i.reply({ 
-                        content: `🚨 **BỊ KHÓA!**\n🔍 Lý do: ${check.reason}\n⏰ Mở khóa sau: ${status.remainingText}\n\n💡 Dùng \`hyui checkauto\` để kiểm tra trạng thái.`, 
-                        ephemeral: true 
-                    });
+                // 👉 KIỂM TRA CHỐNG AUTO-CLICK KHI BẤM NÚT
+                const btnCheck = antiAuto.recordCommand(userId);
+                
+                if (btnCheck.locked) {
+                    let content = `🚨 **BỊ KHÓA!**\n🔍 Lý do: ${btnCheck.reason}\n⏰ Mở khóa sau: ${btnCheck.remainingText}`;
+                    if (btnCheck.captchaCode) {
+                        content += `\n\n🔑 **Mở khóa nhanh:** Nhập \`hyui xacminh ${btnCheck.captchaCode}\``;
+                    }
+                    return i.reply({ content, ephemeral: true });
+                }
+                
+                if (btnCheck.warning) {
+                    await i.reply({ content: btnCheck.message, ephemeral: true });
                 }
                 
                 await i.deferUpdate();
