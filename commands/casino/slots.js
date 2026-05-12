@@ -7,7 +7,7 @@ const antiAuto = require('../../utils/antiAuto');
 // Tên emoji trong server
 const EMOJI_NAMES = {
     'x2': 'x2',
-    'x2.5': 'x2.5',
+    'x2.5': 'x25',
     'x3': 'x3',
     'x4': 'x4',
     'x5': 'x5',
@@ -22,10 +22,10 @@ const PAYOUTS = {
 const SYMBOLS = [
     { id: 'x2', weight: 35 },
     { id: 'x2.5', weight: 25 },
-    { id: 'x3', weight: 18 },
-    { id: 'x4', weight: 12 },
-    { id: 'x5', weight: 7 },
-    { id: 'x10', weight: 3 }
+    { id: 'x3', weight: 20 },
+    { id: 'x4', weight: 15 },
+    { id: 'x5', weight: 10 },
+    { id: 'x10', weight: 5 }
 ];
 
 let emojiCache = {};
