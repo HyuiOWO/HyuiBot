@@ -14,7 +14,7 @@ module.exports = {
         const showMine = args[0]?.toLowerCase() === 'me';
         
         if (showMine) {
-            const userTop = getUserTopFarm(userId, 10);
+            const userTop = await getUserTopFarm(userId, 10); // ✅ await
             
             if (userTop.length === 0) {
                 return message.reply('❌ Bạn chưa có nông sản nào trong bảng xếp hạng! Hãy thu hoạch cây trồng đi nào!');
@@ -39,7 +39,7 @@ module.exports = {
         }
         
         // Xem top chung
-        const topFarm = getTopFarm(15);
+        const topFarm = await getTopFarm(15); // ✅ await
         
         if (topFarm.length === 0) {
             return message.reply('❌ Chưa có nông sản nào được thu hoạch! Hãy là người đầu tiên!');
@@ -65,7 +65,7 @@ module.exports = {
         embed.setDescription(rankText);
         
         // Hiển thị top của người dùng hiện tại
-        const userTop = getUserTopFarm(userId, 1);
+        const userTop = await getUserTopFarm(userId, 1); // ✅ await
         if (userTop.length > 0) {
             const best = userTop[0];
             embed.addFields({
