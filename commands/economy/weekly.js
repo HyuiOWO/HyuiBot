@@ -4,7 +4,7 @@ const db = require('../../database/db');
 module.exports = {
     name: 'weekly',
     aliases: ['tuan', 'week'],
-    cooldown: 5,
+    cooldown: 600000,
     description: '🎁 Nhận thưởng hàng tuần (7 ngày/lần)',
     examples: ['weekly'],
 
