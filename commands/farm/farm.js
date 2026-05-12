@@ -9,7 +9,7 @@ module.exports = {
     
     async execute(message, args, client) {
         const userId = message.author.id;
-        const farm = getFarm(userId);
+        const farm = await getFarm(userId); // ✅ thêm await
         const weather = WEATHERS[farm.weather];
         
         const embed = new EmbedBuilder()
@@ -51,13 +51,11 @@ module.exports = {
                     plotsText += `✅ **Ô ${i}:** ${seed.name}\n`;
                     plotsText += `⚖️ ${plot.kg}kg `;
                     
-                    // Hiển thị đột biến mặc định
                     if (plot.defaultMutation) {
                         const mut = DEFAULT_MUTATIONS[plot.defaultMutation];
                         if (mut) plotsText += `${mut.emoji} `;
                     }
                     
-                    // Hiển thị đột biến thời tiết
                     if (plot.weatherMutation) {
                         const mut = WEATHER_MUTATIONS[plot.weatherMutation];
                         if (mut) plotsText += `${mut.emoji} `;
@@ -83,7 +81,6 @@ module.exports = {
         
         embed.setDescription(plotsText || '🟫 **Chưa có ô đất nào!**\nDùng `hyui shopfarm buy slot` để mua thêm!');
         
-        // Thông tin inventory
         const seedsList = Object.entries(farm.inventory.seeds || {})
             .map(([id, qty]) => `🌱 ${SEEDS[id]?.name || id}: ${qty}`).join('\n') || 'Trống';
         
@@ -93,7 +90,6 @@ module.exports = {
             { name: '🟫 **Ô Đất**', value: `${farm.slots} ô`, inline: true }
         );
         
-        // Hàng nút
         const row1 = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId('farm_grow').setLabel('🌱 Trồng').setStyle(ButtonStyle.Success),
             new ButtonBuilder().setCustomId('farm_water').setLabel('💧 Tưới').setStyle(ButtonStyle.Primary),
@@ -140,13 +136,10 @@ module.exports = {
             }
         });
         
-        collector.on('end', async () => {
-            // Không disable nút để giữ giao diện
-        });
+        collector.on('end', async () => {});
     }
 };
 
-// Hàm tạo thanh tiến độ
 function getProgressBar(percent) {
     const filled = Math.floor(percent / 10);
     const empty = 10 - filled;
