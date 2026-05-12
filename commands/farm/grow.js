@@ -23,7 +23,7 @@ module.exports = {
             return message.reply(`❌ Hạt giống \`${seedId}\` không tồn tại!\nCác loại: ${Object.keys(SEEDS).join(', ')}`);
         }
         
-        const result = plantSeed(userId, slot, seedId);
+        const result = await plantSeed(userId, slot, seedId); // ✅ await
         
         if (!result.success) {
             return message.reply(`❌ ${result.message}`);
