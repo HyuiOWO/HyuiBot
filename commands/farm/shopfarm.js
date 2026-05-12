@@ -1,10 +1,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { SEEDS, SHOP_PRICES, addSeedToInventory, buySlot, buyWateringCan } = require('../../utils/farmManager');
 const { getBalance, updateBalance } = require('../../utils/economy');
-const fs = require('fs');
-const path = require('path');
-
-const stockPath = path.join(__dirname, '..', '..', 'database', 'farmStock.json');
+const { FarmStock } = require('../../database/mongodb');
 
 const STOCK_CONFIG = {
     resetInterval: 30 * 60 * 1000,
@@ -12,64 +9,41 @@ const STOCK_CONFIG = {
     minStockPerItem: 2
 };
 
-// ==================== QUẢN LÝ STOCK ====================
-function readStock() {
-    try {
-        if (!fs.existsSync(stockPath)) {
-            return { lastReset: 0, items: {} };
-        }
-        const data = fs.readFileSync(stockPath, 'utf8');
-        return JSON.parse(data || '{"lastReset":0,"items":{}}');
-    } catch {
-        return { lastReset: 0, items: {} };
-    }
-}
-
-function writeStock(data) {
-    try {
-        const dir = path.dirname(stockPath);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(stockPath, JSON.stringify(data, null, 2));
-    } catch (error) {
-        console.error('Lỗi ghi stock:', error);
-    }
-}
-
-function getStock() {
-    const stock = readStock();
+// ==================== QUẢN LÝ STOCK (MongoDB) ====================
+async function getStock() {
+    let stock = await FarmStock.findById('global');
     const now = Date.now();
-    if (!stock.lastReset || now - stock.lastReset > STOCK_CONFIG.resetInterval) {
+    if (!stock || !stock.lastReset || now - stock.lastReset > STOCK_CONFIG.resetInterval) {
         return resetStock();
     }
-    return stock;
+    // Chuyển Map -> object
+    const items = {};
+    if (stock.items) for (const [k, v] of stock.items) items[k] = v;
+    return { lastReset: stock.lastReset, items };
 }
 
-function resetStock() {
-    const stock = {
-        lastReset: Date.now(),
-        items: {}
-    };
+async function resetStock() {
+    const items = new Map();
     for (const seedId of Object.keys(SEEDS)) {
-        const maxStock = STOCK_CONFIG.maxStockPerItem;
-        const minStock = STOCK_CONFIG.minStockPerItem;
-        const quantity = Math.floor(Math.random() * (maxStock - minStock + 1)) + minStock;
-        stock.items[seedId] = { quantity, maxQuantity: quantity };
+        const quantity = Math.floor(Math.random() * (STOCK_CONFIG.maxStockPerItem - STOCK_CONFIG.minStockPerItem + 1)) + STOCK_CONFIG.minStockPerItem;
+        items.set(seedId, { quantity, maxQuantity: quantity });
     }
-    writeStock(stock);
-    return stock;
+    await FarmStock.findByIdAndUpdate('global', { _id: 'global', lastReset: Date.now(), items }, { upsert: true });
+    // Trả về dạng object thường
+    const itemsObj = {};
+    for (const [k, v] of items) itemsObj[k] = v;
+    return { lastReset: Date.now(), items: itemsObj };
 }
 
-function buyFromStock(seedId, quantity) {
-    const stock = getStock();
-    if (!stock.items[seedId]) {
-        return { success: false, message: 'Hạt giống không tồn tại trong shop!' };
-    }
-    if (stock.items[seedId].quantity < quantity) {
-        return { success: false, message: `Chỉ còn ${stock.items[seedId].quantity} hạt giống!` };
-    }
-    stock.items[seedId].quantity -= quantity;
-    writeStock(stock);
-    return { success: true, remaining: stock.items[seedId].quantity };
+async function buyFromStock(seedId, quantity) {
+    const stock = await FarmStock.findById('global');
+    if (!stock?.items?.get(seedId)) return { success: false, message: 'Hạt giống không tồn tại trong shop!' };
+    const item = stock.items.get(seedId);
+    if (item.quantity < quantity) return { success: false, message: `Chỉ còn ${item.quantity} hạt giống!` };
+    item.quantity -= quantity;
+    stock.items.set(seedId, item);
+    await stock.save();
+    return { success: true, remaining: item.quantity };
 }
 
 // ==================== LỆNH SHOPFARM ====================
@@ -94,29 +68,37 @@ module.exports = {
             let cost = 0;
             try {
                 if (item === 'slot') {
-                    const result = buySlot(userId);
-                    if (!result.success) return message.reply(`❌ ${result.message}`);
+                    // ✅ Kiểm tra balance trước
+                    const balance = await getBalance(userId); // ✅ await
                     cost = SHOP_PRICES.slot;
+                    if (balance < cost) return message.reply(`❌ Bạn không đủ xu! Cần **${cost.toLocaleString()}** xu, bạn có **${balance.toLocaleString()}** xu`);
+                    await updateBalance(userId, -cost); // ✅ await
+                    const result = await buySlot(userId); // ✅ await
+                    if (!result.success) { await updateBalance(userId, cost); return message.reply(`❌ ${result.message}`); }
+
                 } else if (item === 'watering_can' || item === 'water') {
-                    const result = buyWateringCan(userId, quantity);
-                    if (!result.success) return message.reply(`❌ ${result.message}`);
-                    cost = result.cost;
+                    const balance = await getBalance(userId); // ✅ await
+                    cost = SHOP_PRICES.watering_can * quantity;
+                    if (balance < cost) return message.reply(`❌ Bạn không đủ xu! Cần **${cost.toLocaleString()}** xu, bạn có **${balance.toLocaleString()}** xu`);
+                    await updateBalance(userId, -cost); // ✅ await
+                    const result = await buyWateringCan(userId, quantity); // ✅ await
+                    if (!result.success) { await updateBalance(userId, cost); return message.reply(`❌ ${result.message}`); }
+
                 } else if (SEEDS[item]) {
-                    const stockResult = buyFromStock(item, quantity);
-                    if (!stockResult.success) return message.reply(`❌ ${stockResult.message}`);
+                    const balance = await getBalance(userId); // ✅ await
                     cost = SEEDS[item].price * quantity;
-                    addSeedToInventory(userId, item, quantity);
+                    if (balance < cost) return message.reply(`❌ Bạn không đủ xu! Cần **${cost.toLocaleString()}** xu, bạn có **${balance.toLocaleString()}** xu`);
+                    const stockResult = await buyFromStock(item, quantity); // ✅ await
+                    if (!stockResult.success) return message.reply(`❌ ${stockResult.message}`);
+                    await updateBalance(userId, -cost); // ✅ await
+                    await addSeedToInventory(userId, item, quantity); // ✅ await
+
                 } else {
                     const seedList = Object.keys(SEEDS).join(', ');
                     return message.reply(`❌ Vật phẩm không tồn tại!\n🌱 Hạt giống: ${seedList}\n🔧 Khác: slot, watering_can`);
                 }
 
-                const balance = getBalance(userId);
-                if (balance < cost) {
-                    return message.reply(`❌ Bạn không đủ xu! Cần **${cost.toLocaleString()}** xu, bạn có **${balance.toLocaleString()}** xu`);
-                }
-                updateBalance(userId, -cost);
-
+                const newBalance = await getBalance(userId); // ✅ await
                 const embed = new EmbedBuilder()
                     .setTitle('✅ MUA THÀNH CÔNG')
                     .setColor('#00ff00')
@@ -124,7 +106,7 @@ module.exports = {
                         { name: '🛒 Vật phẩm', value: item, inline: true },
                         { name: '📦 Số lượng', value: `${quantity}`, inline: true },
                         { name: '💰 Tổng tiền', value: `${cost.toLocaleString()} xu`, inline: true },
-                        { name: '💳 Số dư còn lại', value: `${getBalance(userId).toLocaleString()} xu`, inline: false }
+                        { name: '💳 Số dư còn lại', value: `${newBalance.toLocaleString()} xu`, inline: false }
                     );
                 return message.reply({ embeds: [embed] });
             } catch (err) {
@@ -135,7 +117,7 @@ module.exports = {
 
         // 👉 XEM CỬA HÀNG
         try {
-            const stock = getStock();
+            const stock = await getStock(); // ✅ await
             const now = Date.now();
             const timeUntilReset = (stock.lastReset + STOCK_CONFIG.resetInterval) - now;
             const resetTime = formatTime(timeUntilReset);
