@@ -5,17 +5,21 @@
 const users = new Map();
 
 const CONFIG = {
-    MAX_CMD_PER_MINUTE: 8,
-    TIME_WINDOW: 60000,
-    DELAY_TOLERANCE: 500,
-    MIN_DELAY_BETWEEN_CMDS: 2000,
-    LOCK_DURATION: 60000,
+    MAX_CMD_PER_MINUTE: 5,        // Tối đa 8 lần dùng lệnh/phút
+    TIME_WINDOW: 60000,           // Cửa sổ 60 giây
+    DELAY_TOLERANCE: 1000,         // Sai số delay đều nhau (ms)
+    MIN_DELAY_BETWEEN_CMDS: 2000, // Khoảng cách tối thiểu giữa 2 lần dùng lệnh (2 giây)
+    LOCK_DURATION: 60000,         // Khóa 60 giây
+    MAX_WARNINGS: 3               // Số lần cảnh cáo trước khi khóa
 };
 
 // Lưu mã captcha đang active
 const captchaCodes = new Map(); // userId -> { code, expires }
 
-// Tạo mã captcha ngẫu nhiên 6 ký tự
+// ============================================
+// CAPTCHA
+// ============================================
+
 function generateCaptcha() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Bỏ ký tự dễ nhầm (I, O, 0, 1)
     let code = '';
@@ -25,17 +29,15 @@ function generateCaptcha() {
     return code;
 }
 
-// Tạo captcha mới cho user
 function createCaptcha(userId) {
     const code = generateCaptcha();
     captchaCodes.set(userId, {
         code,
-        expires: Date.now() + 5 * 60 * 1000 // 5 phút
+        expires: Date.now() + 5 * 60 * 1000
     });
     return code;
 }
 
-// Xác minh captcha
 function verifyCaptcha(userId, inputCode) {
     const data = captchaCodes.get(userId);
     if (!data) return { success: false, message: '❌ Bạn chưa được yêu cầu xác minh! Hãy dùng lệnh bình thường.' };
@@ -46,7 +48,7 @@ function verifyCaptcha(userId, inputCode) {
     }
     
     if (inputCode.toUpperCase() !== data.code) {
-        return { success: false, message: `❌ Mã xác minh không đúng! Vui lòng thử lại.` };
+        return { success: false, message: '❌ Mã xác minh không đúng! Vui lòng thử lại.' };
     }
     
     // Xác minh thành công -> mở khóa
@@ -60,10 +62,15 @@ function verifyCaptcha(userId, inputCode) {
         userData.timestamps = [];
         userData.delays = [];
         userData.verified = true;
+        userData.captchaCode = null;
     }
     
     return { success: true, message: '✅ **Xác minh thành công!** Bạn đã được mở khóa và có thể tiếp tục chơi.' };
 }
+
+// ============================================
+// QUẢN LÝ USER
+// ============================================
 
 function getUser(userId) {
     const now = Date.now();
@@ -71,8 +78,8 @@ function getUser(userId) {
     
     if (!data) {
         data = {
-            timestamps: [],
-            delays: [],
+            timestamps: [],      // Mảng timestamp các lần dùng lệnh
+            delays: [],          // Mảng delay giữa các lần
             locked: false,
             lockUntil: null,
             lockReason: '',
@@ -83,6 +90,7 @@ function getUser(userId) {
         users.set(userId, data);
     }
     
+    // Kiểm tra hết hạn khóa
     if (data.locked && data.lockUntil && now > data.lockUntil) {
         data.locked = false;
         data.lockUntil = null;
@@ -95,6 +103,10 @@ function getUser(userId) {
     
     return data;
 }
+
+// ============================================
+// GHI NHẬN LỆNH
+// ============================================
 
 function recordCommand(userId) {
     const now = Date.now();
@@ -112,8 +124,8 @@ function recordCommand(userId) {
         return { locked: false };
     }
     
+    // 👉 Đang bị khóa
     if (data.locked) {
-        // 👉 Nếu chưa có captcha, tạo mới
         if (!data.captchaCode) {
             const code = createCaptcha(userId);
             data.captchaCode = code;
@@ -129,32 +141,36 @@ function recordCommand(userId) {
         };
     }
     
+    // 👉 Ghi nhận timestamp
     data.timestamps.push(now);
     
+    // Tính delay từ lần trước
     if (data.timestamps.length >= 2) {
         const last = data.timestamps[data.timestamps.length - 1];
         const prev = data.timestamps[data.timestamps.length - 2];
         data.delays.push(last - prev);
     }
     
+    // Xóa dữ liệu cũ ngoài TIME_WINDOW
     const cutoff = now - CONFIG.TIME_WINDOW;
     data.timestamps = data.timestamps.filter(t => t > cutoff);
     
+    // Cập nhật lại delays sau khi xóa
     data.delays = [];
     for (let i = 1; i < data.timestamps.length; i++) {
         data.delays.push(data.timestamps[i] - data.timestamps[i-1]);
     }
     
-    // Kiểm tra dùng lệnh quá nhanh
+    // 👉 KIỂM TRA 1: Dùng lệnh quá nhanh (< MIN_DELAY_BETWEEN_CMDS)
     if (data.delays.length >= 1) {
         const lastDelay = data.delays[data.delays.length - 1];
         if (lastDelay < CONFIG.MIN_DELAY_BETWEEN_CMDS) {
             data.warningCount++;
-            if (data.warningCount >= 3) {
+            if (data.warningCount >= CONFIG.MAX_WARNINGS) {
                 const code = createCaptcha(userId);
                 data.locked = true;
                 data.lockUntil = now + CONFIG.LOCK_DURATION;
-                data.lockReason = `Dùng lệnh quá nhanh (${lastDelay}ms)`;
+                data.lockReason = `Dùng lệnh quá nhanh (${lastDelay}ms) - ${data.warningCount} lần cảnh cáo`;
                 data.captchaCode = code;
                 return { 
                     locked: true, 
@@ -166,12 +182,12 @@ function recordCommand(userId) {
             return { 
                 locked: false, 
                 warning: true, 
-                message: `⚠️ **Cảnh cáo ${data.warningCount}/3!** Bạn đang dùng lệnh quá nhanh. Vui lòng chậm lại!` 
+                message: `⚠️ **Cảnh cáo ${data.warningCount}/${CONFIG.MAX_WARNINGS}!** Bạn đang dùng lệnh quá nhanh (${lastDelay}ms). Vui lòng chậm lại!` 
             };
         }
     }
     
-    // Kiểm tra quá nhiều lệnh
+    // 👉 KIỂM TRA 2: Quá nhiều lệnh trong TIME_WINDOW
     if (data.timestamps.length > CONFIG.MAX_CMD_PER_MINUTE) {
         const code = createCaptcha(userId);
         data.locked = true;
@@ -186,6 +202,28 @@ function recordCommand(userId) {
         };
     }
     
+    // 👉 KIỂM TRA 3: Delay đều nhau (nghi vấn bot/macro)
+    if (data.delays.length >= 5) {
+        const last5Delays = data.delays.slice(-5);
+        const avg = last5Delays.reduce((a, b) => a + b, 0) / last5Delays.length;
+        const allSimilar = last5Delays.every(d => Math.abs(d - avg) < CONFIG.DELAY_TOLERANCE);
+        
+        if (allSimilar && avg > CONFIG.MIN_DELAY_BETWEEN_CMDS) {
+            // Chỉ phát hiện nếu delay đều nhưng > MIN_DELAY (bot tinh vi)
+            const code = createCaptcha(userId);
+            data.locked = true;
+            data.lockUntil = now + CONFIG.LOCK_DURATION * 2; // Khóa 2 phút
+            data.lockReason = `Delay đều nhau (${Math.round(avg)}ms ±${CONFIG.DELAY_TOLERANCE}ms) - Nghi vấn bot`;
+            data.captchaCode = code;
+            return { 
+                locked: true, 
+                reason: data.lockReason, 
+                remainingText: formatTime(CONFIG.LOCK_DURATION * 2),
+                captchaCode: code
+            };
+        }
+    }
+    
     // Reset warning count nếu dùng bình thường
     if (data.delays.length >= 1 && data.delays[data.delays.length - 1] >= CONFIG.MIN_DELAY_BETWEEN_CMDS) {
         data.warningCount = Math.max(0, data.warningCount - 1);
@@ -193,6 +231,10 @@ function recordCommand(userId) {
     
     return { locked: false };
 }
+
+// ============================================
+// KIỂM TRA TRẠNG THÁI
+// ============================================
 
 function checkStatus(userId) {
     const data = getUser(userId);
@@ -213,9 +255,15 @@ function checkStatus(userId) {
         commandCount: data.timestamps.length,
         maxCommands: CONFIG.MAX_CMD_PER_MINUTE,
         warningCount: data.warningCount,
-        delays: data.delays.slice(-5)
+        maxWarnings: CONFIG.MAX_WARNINGS,
+        delays: data.delays.slice(-5),
+        timeWindow: CONFIG.TIME_WINDOW
     };
 }
+
+// ============================================
+// FORMAT THỜI GIAN
+// ============================================
 
 function formatTime(ms) {
     if (ms <= 0) return '0s';
@@ -225,9 +273,24 @@ function formatTime(ms) {
     return `${seconds}s`;
 }
 
+// ============================================
+// XÓA DỮ LIỆU USER (dùng cho admin)
+// ============================================
+
+function resetUser(userId) {
+    users.delete(userId);
+    captchaCodes.delete(userId);
+    return { success: true, message: '✅ Đã reset trạng thái người dùng!' };
+}
+
+// ============================================
+// EXPORT
+// ============================================
+
 module.exports = {
     recordCommand,
     checkStatus,
     verifyCaptcha,
+    resetUser,
     CONFIG
 };
