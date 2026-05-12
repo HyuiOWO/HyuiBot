@@ -6,7 +6,7 @@ const users = new Map(); // userId -> { clicks, delays, lastReset, locked, lockU
 
 const CONFIG = {
     MAX_CLICKS: 5,              // Số lần click tối đa trong khoảng thời gian
-    TIME_WINDOW: 30000,         // Khoảng thời gian kiểm tra (30 giây)
+    TIME_WINDOW: 40000,         // Khoảng thời gian kiểm tra (30 giây)
     DELAY_TOLERANCE: 500,       // Sai số cho phép khi so sánh delay (ms)
     LOCK_DURATION: 60000,       // Thời gian khóa (60 giây)
 };
