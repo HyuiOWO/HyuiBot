@@ -19,7 +19,7 @@ module.exports = {
             return message.reply('❌ Vui lòng nhập slot cần thu hoạch!\nVí dụ: `hyui harvest 1` hoặc `hyui harvest all`');
         }
         
-        const result = harvestPlant(userId, slot);
+        const result = await harvestPlant(userId, slot); // ✅ await
         
         if (!result.success) {
             return message.reply(`❌ ${result.message}`);
@@ -80,10 +80,12 @@ module.exports = {
             }).join('\n');
             
             embed.setDescription(harvestList);
+
+            const newBalance = await getBalance(userId); // ✅ await
             embed.addFields(
                 { name: '💰 Tổng thu nhập', value: `**${result.totalValue.toLocaleString()}** xu`, inline: true },
                 { name: '📦 Số cây đã thu', value: `${result.harvested.length} cây`, inline: true },
-                { name: '💳 Số dư mới', value: `**${getBalance(userId).toLocaleString()}** xu`, inline: true }
+                { name: '💳 Số dư mới', value: `**${newBalance.toLocaleString()}** xu`, inline: true }
             );
             
             return message.reply({ embeds: [embed] });
@@ -141,8 +143,9 @@ module.exports = {
             calculationText += `\n• Tổng nhân: **x${totalMultiplier}**`;
         }
         
+        const newBalance = await getBalance(userId); // ✅ await
         embed.addFields({ name: '📊 Chi tiết', value: calculationText, inline: false });
-        embed.addFields({ name: '💳 Số dư mới', value: `**${getBalance(userId).toLocaleString()}** xu`, inline: true });
+        embed.addFields({ name: '💳 Số dư mới', value: `**${newBalance.toLocaleString()}** xu`, inline: true });
         
         await message.reply({ embeds: [embed] });
     }
