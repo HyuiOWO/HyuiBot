@@ -1,40 +1,126 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
-const { getBalance, updateBalance, addGameStats } = require('../../utils/economy');
-const questManager = require('../../utils/questManager');
-const { addDragonBall } = require('../../utils/dragonBallManager');
+// ============================================
+// HỆ THỐNG PHÁT HIỆN HÀNH VI BẤT THƯỜNG
+// ============================================
 
-// Tên emoji trong server
-const EMOJI_NAMES = {
-    'x2': 'x2',
-    'x2.5': 'x25',
-    'x3': 'x3',
-    'x4': 'x4',
-    'x5': 'x5',
-    'x10': 'x10',
-    'spin': 'spin'
+// Lưu trữ lịch sử click của người dùng
+const clickHistory = new Map(); // userId -> [{timestamp}, {timestamp}, ...]
+const suspiciousUsers = new Map(); // userId -> {score, lockedUntil, verified}
+
+// Cấu hình phát hiện bất thường
+const DETECTION_CONFIG = {
+    // Số lần click liên tục tối đa trong khoảng thời gian
+    maxClicksPerMinute: 10,        // Tối đa 10 lần/phút
+    
+    // Khoảng cách đều nhau (bot macro)
+    evenIntervalThreshold: 1000,    // Nếu 3 lần click có khoảng cách đều nhau ±1000ms
+    
+    // Điểm nghi ngờ
+    rapidClickScore: 2,            // Mỗi lần click nhanh +2 điểm
+    evenIntervalScore: 5,          // Phát hiện interval đều +5 điểm
+    nightTimeScore: 3,             // Chơi vào ban đêm (0h-5h) +3 điểm
+    
+    // Ngưỡng khóa
+    lockThreshold: 10,             // Điểm ≥ 10 sẽ bị khóa
+    
+    // Thời gian reset
+    scoreResetTime: 30 * 60 * 1000, // Reset điểm sau 30 phút không click
+    lockDuration: 10 * 60 * 1000,   // Khóa 10 phút
 };
 
-const PAYOUTS = {
-    'x2': 2, 'x2.5': 2.5, 'x3': 3, 'x4': 4, 'x5': 5, 'x10': 10
-};
+// Lấy giờ Việt Nam
+function getVietnamHour() {
+    const now = new Date();
+    const vnTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+    return vnTime.getHours();
+}
 
-const SYMBOLS = [
-    { id: 'x2', weight: 35 },
-    { id: 'x2.5', weight: 25 },
-    { id: 'x3', weight: 18 },
-    { id: 'x4', weight: 12 },
-    { id: 'x5', weight: 7 },
-    { id: 'x10', weight: 3 }
-];
+// Kiểm tra hành vi bất thường
+function analyzeBehavior(userId) {
+    const now = Date.now();
+    let data = suspiciousUsers.get(userId);
+    
+    if (!data) {
+        data = { score: 0, lockedUntil: null, verified: false, lastClick: null, clickIntervals: [] };
+        suspiciousUsers.set(userId, data);
+    }
+    
+    // Reset nếu hết thời gian khóa
+    if (data.lockedUntil && now > data.lockedUntil) {
+        data.lockedUntil = null;
+        data.score = 0;
+        data.verified = false;
+    }
+    
+    // Reset điểm nếu quá 30 phút không click
+    if (data.lastClick && (now - data.lastClick) > DETECTION_CONFIG.scoreResetTime) {
+        data.score = Math.max(0, data.score - 5);
+    }
+    
+    return data;
+}
 
-let emojiCache = {};
+// Ghi nhận click và phân tích
+function recordClick(userId) {
+    const now = Date.now();
+    let history = clickHistory.get(userId);
+    if (!history) {
+        history = [];
+        clickHistory.set(userId, history);
+    }
+    
+    // Xóa lịch sử cũ hơn 1 phút
+    history = history.filter(t => now - t < 60000);
+    history.push(now);
+    clickHistory.set(userId, history);
+    
+    // Phân tích hành vi
+    const behavior = analyzeBehavior(userId);
+    
+    // 1. Kiểm tra click quá nhanh (>10 lần/phút)
+    if (history.length > DETECTION_CONFIG.maxClicksPerMinute) {
+        behavior.score += DETECTION_CONFIG.rapidClickScore;
+    }
+    
+    // 2. Kiểm tra khoảng cách đều nhau (bot macro)
+    if (history.length >= 4) {
+        const intervals = [];
+        for (let i = 1; i < history.length; i++) {
+            intervals.push(history[i] - history[i-1]);
+        }
+        
+        // Kiểm tra 3 interval cuối có đều nhau không
+        const last3 = intervals.slice(-3);
+        const avg = last3.reduce((a, b) => a + b, 0) / last3.length;
+        const isEven = last3.every(i => Math.abs(i - avg) < DETECTION_CONFIG.evenIntervalThreshold);
+        
+        if (isEven) {
+            behavior.score += DETECTION_CONFIG.evenIntervalScore;
+        }
+        
+        behavior.clickIntervals = last3;
+    }
+    
+    // 3. Kiểm tra chơi vào ban đêm (0h-5h)
+    const hour = getVietnamHour();
+    if (hour >= 0 && hour < 5) {
+        behavior.score += DETECTION_CONFIG.nightTimeScore;
+    }
+    
+    // 4. Kiểm tra nếu bị khóa
+    if (behavior.score >= DETECTION_CONFIG.lockThreshold && !behavior.lockedUntil) {
+        behavior.lockedUntil = now + DETECTION_CONFIG.lockDuration;
+        behavior.verified = false;
+    }
+    
+    behavior.lastClick = now;
+    suspiciousUsers.set(userId, behavior);
+    
+    return behavior;
+}
 
-// 👉 HỆ THỐNG CHỐNG AUTO-CLICK
-const clickTracker = new Map(); // userId -> { count, lastReset, isLocked, verifyCode }
-
-// Tạo mã xác minh ngẫu nhiên 6 ký tự
+// Tạo mã xác minh
 function generateVerifyCode() {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Bỏ ký tự dễ nhầm
     let code = '';
     for (let i = 0; i < 6; i++) {
         code += chars.charAt(Math.floor(Math.random() * chars.length));
@@ -42,274 +128,36 @@ function generateVerifyCode() {
     return code;
 }
 
-// Kiểm tra và reset click count mỗi 30 giây
-function checkAutoClick(userId) {
-    const now = Date.now();
-    let data = clickTracker.get(userId);
+// Xác minh người dùng
+function verifyUser(userId, code, inputCode) {
+    const behavior = suspiciousUsers.get(userId);
+    if (!behavior) return false;
     
-    if (!data || (now - data.lastReset) > 30000) {
-        // Reset sau 30 giây không click
-        data = { count: 0, lastReset: now, isLocked: false, verifyCode: null };
-        clickTracker.set(userId, data);
+    if (inputCode === code) {
+        behavior.verified = true;
+        behavior.lockedUntil = null;
+        behavior.score = 0;
+        suspiciousUsers.set(userId, behavior);
+        return true;
+    }
+    return false;
+}
+
+// Lấy lý do bị khóa
+function getLockReason(userId) {
+    const behavior = suspiciousUsers.get(userId);
+    if (!behavior) return '';
+    
+    const reasons = [];
+    if (behavior.score >= DETECTION_CONFIG.rapidClickScore * 5) reasons.push('Click quá nhanh');
+    if (behavior.clickIntervals && behavior.clickIntervals.length >= 3) {
+        const avg = behavior.clickIntervals.reduce((a, b) => a + b, 0) / behavior.clickIntervals.length;
+        const isEven = behavior.clickIntervals.every(i => Math.abs(i - avg) < DETECTION_CONFIG.evenIntervalThreshold);
+        if (isEven) reasons.push('Khoảng cách click đều nhau (nghi vấn bot)');
     }
     
-    return data;
-}
-
-async function loadEmojis(client) {
-    if (Object.keys(emojiCache).length > 0) return;
-    const guild = client.guilds.cache.get('1397115893741523075');
-    if (!guild) return;
-    try {
-        await guild.emojis.fetch();
-        for (const [key, name] of Object.entries(EMOJI_NAMES)) {
-            const emoji = guild.emojis.cache.find(e => e.name === name);
-            if (emoji) emojiCache[key] = emoji.toString();
-        }
-    } catch (error) {}
-}
-
-function getEmoji(emojiId) {
-    return emojiCache[emojiId] || emojiId;
-}
-
-function createWeightedSymbols() {
-    const weighted = [];
-    SYMBOLS.forEach(s => {
-        for (let i = 0; i < s.weight; i++) weighted.push(s.id);
-    });
-    return weighted;
-}
-
-const WEIGHTED_SYMBOLS = createWeightedSymbols();
-
-function spinWeighted() {
-    return WEIGHTED_SYMBOLS[Math.floor(Math.random() * WEIGHTED_SYMBOLS.length)];
-}
-
-module.exports = {
-    name: 'slots',
-    aliases: ['slot', 'quay'],
-    cooldown: 5,
-    description: '🎰 Quay máy đánh bạc',
-    usage: '<tiền cược/all>',
-    examples: ['slots 100', 'slots 500', 'slots all'],
-
-    async execute(message, args, client) {
-        await loadEmojis(client);
-
-        const userId = message.author.id;
-        const balance = await getBalance(userId);
-        let bet = args[0]?.toLowerCase();
-
-        if (bet === 'all' || bet === 'allin' || bet === 'tat') {
-            bet = Math.min(balance, 50000);
-            if (bet < 10) return message.reply('❌ Bạn cần ít nhất 10 xu để chơi!');
-        } else bet = parseInt(bet);
-
-        if (!bet || bet < 10 || bet > 50000)
-            return message.reply('❌ Vui lòng nhập tiền cược từ 10 đến 50000! (hoặc `all` để tất tay)');
-
-        if (balance < bet)
-            return message.reply(`❌ Bạn không đủ tiền! Số dư: **${balance.toLocaleString()}** xu`);
-
-        await updateBalance(userId, -bet);
-        await addGameStats(userId, 'bet', bet);
-
-        const spinEmoji = getEmoji('spin') || '🎰';
-
-        const loadingEmbed = new EmbedBuilder()
-            .setTitle('🎰 SLOTS - ĐANG QUAY...')
-            .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu**\n\n🔄 Đang quay...\n\n**${spinEmoji} │ ${spinEmoji} │ ${spinEmoji}**\n**${spinEmoji} │ ${spinEmoji} │ ${spinEmoji}**\n**${spinEmoji} │ ${spinEmoji} │ ${spinEmoji}**`)
-            .setColor('#ffd700')
-            .setThumbnail('https://media.tenor.com/7UeO0PxZGqAAAAAC/slot-machine.gif')
-            .setFooter({ text: 'Hyui Casino • Đang quay...', iconURL: client.user.displayAvatarURL() });
-
-        const reply = await message.reply({ embeds: [loadingEmbed] });
-
-        const finalRow1 = [spinWeighted(), spinWeighted(), spinWeighted()];
-        const finalRow2 = [spinWeighted(), spinWeighted(), spinWeighted()];
-        const finalRow3 = [spinWeighted(), spinWeighted(), spinWeighted()];
-
-        const displayRow1 = finalRow1.map(s => getEmoji(s));
-        const displayRow2 = finalRow2.map(s => getEmoji(s));
-        const displayRow3 = finalRow3.map(s => getEmoji(s));
-
-        const animations = [
-            { row1: [spinEmoji, spinEmoji, spinEmoji], row2: [spinEmoji, spinEmoji, spinEmoji], row3: [spinEmoji, spinEmoji, spinEmoji], text: '🎯 Hàng 1 đang quay...' },
-            { row1: displayRow1, row2: [spinEmoji, spinEmoji, spinEmoji], row3: [spinEmoji, spinEmoji, spinEmoji], text: '✅ Hàng 1 xong! Đang quay hàng 2...' },
-            { row1: displayRow1, row2: displayRow2, row3: [spinEmoji, spinEmoji, spinEmoji], text: '✅ Hàng 2 xong! Đang quay hàng 3...' }
-        ];
-
-        for (let i = 0; i < animations.length; i++) {
-            await sleep(1000);
-            const animEmbed = new EmbedBuilder()
-                .setTitle('🎰 SLOTS - ĐANG QUAY...')
-                .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu**\n\n${animations[i].text}\n\n**${animations[i].row1.join(' │ ')}**\n**${animations[i].row2.join(' │ ')}**\n**${animations[i].row3.join(' │ ')}**`)
-                .setColor('#ffd700')
-                .setThumbnail('https://media.tenor.com/7UeO0PxZGqAAAAAC/slot-machine.gif')
-                .setFooter({ text: `Đang quay hàng ${i + 1}/3 • Hyui Casino`, iconURL: client.user.displayAvatarURL() });
-            await reply.edit({ embeds: [animEmbed] }).catch(() => {});
-        }
-
-        const fullResultEmbed = new EmbedBuilder()
-            .setTitle('🎰 SLOTS - KẾT QUẢ...')
-            .setDescription(`**${message.author.username} đặt ${bet.toLocaleString()} xu**\n\n✅ Đã quay xong 3 hàng!\n\n**${displayRow1.join(' │ ')}**\n**${displayRow2.join(' │ ')}**\n**${displayRow3.join(' │ ')}**`)
-            .setColor('#ffd700')
-            .setThumbnail('https://media.tenor.com/7UeO0PxZGqAAAAAC/slot-machine.gif')
-            .setFooter({ text: `Đang tính kết quả... • Hyui Casino`, iconURL: client.user.displayAvatarURL() });
-
-        await reply.edit({ embeds: [fullResultEmbed] }).catch(() => {});
-        await sleep(1000);
-
-        let winAmount = 0;
-        let winningLines = [];
-        const lines = [
-            { line: finalRow1, name: 'Hàng 1' }, { line: finalRow2, name: 'Hàng 2' }, { line: finalRow3, name: 'Hàng 3' },
-            { line: [finalRow1[0], finalRow2[0], finalRow3[0]], name: 'Cột 1' },
-            { line: [finalRow1[1], finalRow2[1], finalRow3[1]], name: 'Cột 2' },
-            { line: [finalRow1[2], finalRow2[2], finalRow3[2]], name: 'Cột 3' },
-            { line: [finalRow1[0], finalRow2[1], finalRow3[2]], name: 'Chéo xuống' },
-            { line: [finalRow1[2], finalRow2[1], finalRow3[0]], name: 'Chéo lên' }
-        ];
-
-        lines.forEach(({ line, name }) => {
-            if (line.every(s => s === line[0])) {
-                const symbolId = line[0];
-                const multiplier = PAYOUTS[symbolId];
-                const lineWin = Math.floor(bet * multiplier);
-                winAmount += lineWin;
-                winningLines.push({ name, symbolId, multiplier, win: lineWin });
-            }
-        });
-
-        if (winAmount > 0) {
-            await updateBalance(userId, winAmount);
-            await addGameStats(userId, 'win', winAmount);
-        } else {
-            await addGameStats(userId, 'loss', bet);
-        }
-
-        await questManager.updateProgress(userId, 'slots', 1);
-        await questManager.updateProgress(userId, 'total_games', 1);
-        await questManager.updateProgress(userId, 'total_bet', bet);
-        if (winAmount > 0) await questManager.updateProgress(userId, 'total_win', winAmount);
-
-        const newBalance = await getBalance(userId);
-        const hasX10 = finalRow1.includes('x10') || finalRow2.includes('x10') || finalRow3.includes('x10');
-        const isTripleX10 = winningLines.some(l => l.symbolId === 'x10');
-
-        const finalEmbed = new EmbedBuilder()
-            .setTitle(isTripleX10 ? '🎉 x10 JACKPOT! 🎉' : (winAmount > 0 ? '🏆 THẮNG!' : '💔 THUA!'))
-            .setDescription(`**${displayRow1.join(' │ ')}**\n**${displayRow2.join(' │ ')}**\n**${displayRow3.join(' │ ')}**`)
-            .setColor(winAmount > 0 ? '#00ff00' : '#ff0000')
-            .setThumbnail(winAmount > 0 ? 'https://media.tenor.com/PKKCAakcUHkAAAAAC/jackpot-win.gif' : 'https://media.tenor.com/7UeO0PxZGqAAAAAC/slot-lose.gif')
-            .addFields(
-                { name: '💰 Cược', value: `${bet.toLocaleString()} xu`, inline: true },
-                { name: winAmount > 0 ? '🏆 Thắng' : '💔 Thua', value: winAmount > 0 ? `+${winAmount.toLocaleString()} xu` : `-${bet.toLocaleString()} xu`, inline: true },
-                { name: '💳 Số dư', value: `${newBalance.toLocaleString()} xu`, inline: true }
-            )
-            .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() })
-            .setTimestamp();
-
-        if (winningLines.length > 0) {
-            const winDetails = winningLines.map(l => {
-                const emoji = getEmoji(l.symbolId);
-                return `🎯 ${l.name}: ${emoji}${emoji}${emoji} (x${l.multiplier}) → +${l.win.toLocaleString()} xu`;
-            });
-            finalEmbed.addFields({ name: '📊 Chi tiết thắng', value: winDetails.join('\n'), inline: false });
-        }
-
-        if (isTripleX10) {
-            finalEmbed.setColor('#ffd700');
-            finalEmbed.setImage('https://media.tenor.com/PKKCAakcUHkAAAAAC/slot-machine-jackpot.gif');
-        } else if (hasX10 && winAmount === 0) {
-            finalEmbed.addFields({ name: '💡 Gợi ý', value: 'Bạn suýt trúng x10! Thử lại nhé!', inline: false });
-        }
-
-        finalEmbed.addFields({ 
-            name: '📈 Tỉ lệ biểu tượng', 
-            value: `${getEmoji('x2')} 35% │ ${getEmoji('x2.5')} 25% │ ${getEmoji('x3')} 18% │ ${getEmoji('x4')} 12% │ ${getEmoji('x5')} 7% │ ${getEmoji('x10')} 3%`, 
-            inline: false 
-        });
-
-        const row = new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId(`slots_${message.author.id}_${bet}`)
-                .setLabel('🔄 QUAY LẠI')
-                .setStyle(ButtonStyle.Primary)
-                .setEmoji('🎰')
-        );
-
-        await reply.edit({ embeds: [finalEmbed], components: [row] }).catch(() => {});
-
-        // 🐉 Ngọc Rồng 2 sao (2%)
-        if (Math.random() < 0.02) {
-            const added = await addDragonBall(userId, 2);
-            if (added) message.channel.send(`${message.author} 🐉 Trong lúc quay slots, bạn tìm thấy **Ngọc Rồng 2 sao**!`);
-        }
-
-        // 👉 BUTTON COLLECTOR VỚI CHỐNG AUTO-CLICK
-        const filter = i => i.customId === `slots_${message.author.id}_${bet}` && i.user.id === message.author.id;
-        const collector = reply.createMessageComponentCollector({ filter, time: 30000 });
-
-        collector.on('collect', async i => {
-            try {
-                // 👉 KIỂM TRA AUTO-CLICK
-                const clickData = checkAutoClick(userId);
-                
-                if (clickData.isLocked) {
-                    // Đang bị khóa - yêu cầu xác minh
-                    await i.reply({ 
-                        content: `🤖 **XÁC MINH CON NGƯỜI!**\nBạn đã click quá nhanh!\nVui lòng nhập: \`hyui xacminh ${clickData.verifyCode}\` để tiếp tục chơi.`, 
-                        ephemeral: true 
-                    });
-                    return;
-                }
-                
-                clickData.count++;
-                
-                // 👉 Nếu click quá 5 lần trong 30 giây -> khóa
-                if (clickData.count >= 5) {
-                    clickData.isLocked = true;
-                    clickData.verifyCode = generateVerifyCode();
-                    
-                    await i.reply({ 
-                        content: `🚨 **CẢNH BÁO AUTO-CLICK!**\nBạn đã click quá nhanh **${clickData.count} lần**!\n\n🤖 Vui lòng xác minh bạn là con người:\nNhập: \`hyui xacminh ${clickData.verifyCode}\`\n\n⏰ Nếu không xác minh trong 30 giây, bạn sẽ bị khóa tiếp!`, 
-                        ephemeral: true 
-                    });
-                    
-                    // Tự động mở khóa sau 30 giây
-                    setTimeout(() => {
-                        clickData.isLocked = false;
-                        clickData.count = 0;
-                        clickData.verifyCode = null;
-                    }, 30000);
-                    
-                    return;
-                }
-                
-                await i.deferUpdate();
-                collector.stop();
-                await this.execute(message, args, client);
-            } catch (error) {}
-        });
-
-        collector.on('end', async () => {
-            try {
-                const disabledRow = new ActionRowBuilder().addComponents(
-                    new ButtonBuilder()
-                        .setCustomId(`slots_disabled`)
-                        .setLabel('⏰ HẾT HẠN')
-                        .setStyle(ButtonStyle.Secondary)
-                        .setDisabled(true)
-                );
-                await reply.edit({ components: [disabledRow] }).catch(() => {});
-            } catch (error) {}
-        });
-    }
-};
-
-function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    const hour = getVietnamHour();
+    if (hour >= 0 && hour < 5) reasons.push('Chơi vào khung giờ đáng ngờ (0h-5h)');
+    
+    return reasons.join(', ');
 }
