@@ -64,7 +64,7 @@ function spinWeighted() {
 module.exports = {
     name: 'slots',
     aliases: ['slot', 'quay'],
-    cooldown: 5,
+    cooldown: 10,
     description: '🎰 Quay máy đánh bạc',
     usage: '<tiền cược/all>',
     examples: ['slots 100', 'slots 500', 'slots all'],
