@@ -8,30 +8,41 @@ const DICE_NUM   = ['', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '
 
 // Streak tracking (in-memory)
 const streakMap = new Map();
-function getStreak(userId)       { return streakMap.get(userId) || { wins: 0, losses: 0 }; }
+function getStreak(userId)         { return streakMap.get(userId) || { wins: 0, losses: 0 }; }
 function updateStreak(userId, won) {
     const s = getStreak(userId);
     if (won) { s.wins++; s.losses = 0; }
-    else     { s.losses++; s.wins = 0; }
+    else     { s.losses++; s.wins  = 0; }
     streakMap.set(userId, s);
     return s;
 }
 
-// Tính thưởng đặc biệt
+// Thưởng đặc biệt
 function calcSpecial(d1, d2, d3, bet) {
     const total    = d1 + d2 + d3;
     const isTriple = d1 === d2 && d2 === d3;
-    if (isTriple)                  return { amount: Math.floor(bet * 3),   label: `🎊 BỘ BA ${d1}! (x3)`,    triple: true  };
+    if (isTriple)                    return { amount: Math.floor(bet * 3),   label: `🎊 BỘ BA ${d1}! (x3)`,    triple: true  };
     if (total === 3 || total === 18) return { amount: Math.floor(bet * 2.5), label: `⚡ TỔNG ${total}! (x2.5)`, triple: false };
     return null;
 }
 
-// Thanh tổng điểm trực quan
+// Thanh tổng điểm
 function buildBar(total) {
     const pos = Math.round(((total - 3) / 15) * 14);
     const bar = Array(15).fill('─');
     bar[pos]  = '█';
     return `XỈU ${bar.slice(0, 7).join('')}│${bar.slice(7).join('')} TÀI`;
+}
+
+// Build dòng hiển thị xúc xắc với ❓ cho chưa lộ
+function buildDiceRow(d1, d2, d3, revealed) {
+    const show = (d, i) => revealed >= i ? `${DICE_FACES[d]} ${DICE_NUM[d]}` : '❓ ❓';
+    return [
+        `  ┌──────────┐  ┌──────────┐  ┌──────────┐`,
+        `  │  ${show(d1,1).padEnd(9)}│  │  ${show(d2,2).padEnd(9)}│  │  ${show(d3,3).padEnd(9)}│`,
+        `  └──────────┘  └──────────┘  └──────────┘`,
+        `     Số 1           Số 2           Số 3    `,
+    ].join('\n');
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -48,7 +59,7 @@ module.exports = {
         let bet       = args[0]?.toLowerCase();
         let choice    = args[1]?.toLowerCase();
 
-        // Không có args → hiện bảng hướng dẫn + button chọn
+        // Không có args → hướng dẫn
         if (!bet) {
             const row = new ActionRowBuilder().addComponents(
                 new ButtonBuilder().setCustomId(`tx_help_tai_${userId}`).setLabel('📈 TÀI').setStyle(ButtonStyle.Danger),
@@ -69,7 +80,7 @@ module.exports = {
                         '  🎊 Bộ Ba       → x3  (BONUS!)',
                         '  ⚡ Tổng 3/18   → x2.5 (BONUS!)',
                         '```',
-                        `💳 Số dư: **${balance.toLocaleString()} xu**`
+                        `💳 Số dư: **${balance.toLocaleString()} xu**`,
                     ].join('\n'))
                     .setFooter({ text: 'Hyui Casino • Cược 10–50,000 xu', iconURL: client.user.displayAvatarURL() })],
                 components: [row]
@@ -80,9 +91,7 @@ module.exports = {
         if (['all', 'allin', 'tat'].includes(bet)) {
             bet = Math.min(balance, 50000);
             if (bet < 10) return message.reply('❌ Bạn cần ít nhất **10 xu** để chơi!');
-        } else {
-            bet = parseInt(bet);
-        }
+        } else bet = parseInt(bet);
 
         if (!bet || isNaN(bet) || bet < 10 || bet > 50000)
             return message.reply('❌ Tiền cược từ **10** đến **50,000 xu**! (hoặc dùng `all`)');
@@ -91,84 +100,64 @@ module.exports = {
             return message.reply('❌ Vui lòng chọn **`tai`** hoặc **`xiu`**!');
 
         if (balance < bet)
-            return message.reply(`❌ Không đủ tiền! Số dư: **${balance.toLocaleString()} xu**`);
+            return message.reply(`❌ Không đủ tiền! Số dư: **${balance.toLocaleString()}** xu`);
 
         const userChoice = choice[0] === 't' ? 'tai' : 'xiu';
         const streak     = getStreak(userId);
-        const streakHint = streak.wins >= 2
-            ? `🔥 **${streak.wins} trận thắng liên tiếp!**`
-            : streak.losses >= 2
-            ? `❄️ **${streak.losses} trận thua liên tiếp...**`
+        const streakHint = streak.wins >= 2   ? `🔥 **${streak.wins} trận thắng liên tiếp!**`
+            : streak.losses >= 2 ? `❄️ **${streak.losses} trận thua liên tiếp...**`
             : null;
 
         await updateBalance(userId, -bet);
         await addGameStats(userId, 'bet', bet);
 
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        // PHASE 1 — Khởi động
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        const reply = await message.reply({
-            embeds: [new EmbedBuilder()
-                .setTitle('🎲 TÀI XỈU — ĐANG CHUẨN BỊ')
-                .setColor('#ffd700')
-                .setDescription([
-                    `### ${userChoice === 'tai' ? '📈 TÀI (11–17)' : '📉 XỈU (4–10)'}`,
-                    `> 💰 Cược: **${bet.toLocaleString()} xu**`,
-                    streakHint ? `> ${streakHint}` : null,
-                    '',
-                    '```',
-                    '  ┌───────────────────┐',
-                    '  │   🎲    🎲    🎲  │',
-                    '  │                   │',
-                    '  │   Chuẩn bị lắc... │',
-                    '  └───────────────────┘',
-                    '```',
-                ].filter(Boolean).join('\n'))
-                .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() })]
-        });
-
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        // PHASE 2 — Animation lắc
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        const frames = [
-            { faces: ['⚀', '⚃', '⚁'], text: '🥢 Xóc lần 1...', bar: '▓░░░░' },
-            { faces: ['⚂', '⚅', '⚄'], text: '🥢 Xóc lần 2...', bar: '▓▓░░░' },
-            { faces: ['⚄', '⚁', '⚅'], text: '🥢 Xóc lần 3...', bar: '▓▓▓░░' },
-            { faces: ['⚅', '⚀', '⚂'], text: '🔔 Sắp mở nắp!', bar: '▓▓▓▓░' },
-            { faces: ['❓', '❓', '❓'],  text: '✨ Mở nắp...',    bar: '▓▓▓▓▓' },
-        ];
-
-        for (const f of frames) {
-            await sleep(750);
-            await reply.edit({
-                embeds: [new EmbedBuilder()
-                    .setTitle('🎲 TÀI XỈU — ĐANG LẮC...')
-                    .setColor('#ff8c00')
-                    .setDescription([
-                        `### ${userChoice === 'tai' ? '📈 TÀI (11–17)' : '📉 XỈU (4–10)'}`,
-                        `> 💰 Cược: **${bet.toLocaleString()} xu**`,
-                        '',
-                        '```',
-                        '  ┌───────────────────┐',
-                        `  │  ${f.faces.join('    ')}  │`,
-                        `  │  ${f.text.padEnd(17)} │`,
-                        `  │  Progress: [${f.bar}]  │`,
-                        '  └───────────────────┘',
-                        '```',
-                    ].join('\n'))
-                    .setFooter({ text: 'Hyui Casino • Đang xóc...', iconURL: client.user.displayAvatarURL() })]
-            });
-        }
-
-        await sleep(600);
-
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-        // PHASE 3 — Kết quả
-        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // Tung xúc xắc trước (nhưng chưa lộ)
         const d1 = Math.floor(Math.random() * 6) + 1;
         const d2 = Math.floor(Math.random() * 6) + 1;
         const d3 = Math.floor(Math.random() * 6) + 1;
 
+        // Hàm tạo embed theo số xúc xắc đã lộ
+        const makeRevealEmbed = (revealed, partialTotal) => {
+            const lines = [
+                `### ${userChoice === 'tai' ? '📈 TÀI (11–17)' : '📉 XỈU (4–10)'}`,
+                `> 💰 Cược: **${bet.toLocaleString()} xu**`,
+                streakHint ? `> ${streakHint}` : null,
+                '',
+                '```',
+                buildDiceRow(d1, d2, d3, revealed),
+                '```',
+                revealed > 0 && revealed < 3
+                    ? `> ➕ Tổng tạm: **${partialTotal}** điểm${revealed === 1 ? ' (còn 2 xúc xắc)' : ' (còn 1 xúc xắc)'}`
+                    : revealed === 0 ? '> 🎲 Đang mở từng xúc xắc...' : null,
+            ].filter(Boolean).join('\n');
+
+            return new EmbedBuilder()
+                .setTitle(`🎲 TÀI XỈU — MỞ XÚC XẮC ${revealed}/3`)
+                .setColor('#ff8c00')
+                .setDescription(lines)
+                .setFooter({ text: `${message.author.username} • Hyui Casino`, iconURL: message.author.displayAvatarURL() });
+        };
+
+        // Phase 1: Tất cả ẩn
+        const reply = await message.reply({ embeds: [makeRevealEmbed(0, 0)] });
+
+        await sleep(1000);
+
+        // Phase 2: Lộ xúc xắc 1
+        await reply.edit({ embeds: [makeRevealEmbed(1, d1)] });
+        await sleep(1000);
+
+        // Phase 3: Lộ xúc xắc 2
+        await reply.edit({ embeds: [makeRevealEmbed(2, d1 + d2)] });
+        await sleep(1000);
+
+        // Phase 4: Lộ xúc xắc 3 (tất cả)
+        await reply.edit({ embeds: [makeRevealEmbed(3, d1 + d2 + d3)] });
+        await sleep(800);
+
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        // KẾT QUẢ
+        // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
         const total    = d1 + d2 + d3;
         const isTai    = total >= 11;
         const isTriple = d1 === d2 && d2 === d3;
@@ -177,11 +166,8 @@ module.exports = {
         const resultText = isTai ? 'TÀI' : 'XỈU';
 
         let winAmount = 0;
-        let bonusLabel = '';
-
         if (won) {
-            if (special) { winAmount = special.amount; bonusLabel = special.label; }
-            else         { winAmount = bet * 2; }
+            winAmount = special ? special.amount : bet * 2;
             await updateBalance(userId, winAmount);
             await addGameStats(userId, 'win', winAmount);
         } else {
@@ -211,23 +197,22 @@ module.exports = {
             .setTitle(title)
             .setColor(color)
             .setDescription([
-                `### ${DICE_FACES[d1]}  ${DICE_FACES[d2]}  ${DICE_FACES[d3]}`,
-                `${DICE_NUM[d1]}  ${DICE_NUM[d2]}  ${DICE_NUM[d3]}`,
-                '',
                 '```',
-                `  Tổng: ${total} điểm  →  ${isTai ? '📈 TÀI' : '📉 XỈU'}`,
+                buildDiceRow(d1, d2, d3, 3),
+                '',
+                `  Tổng: ${d1} + ${d2} + ${d3} = ${total} điểm  →  ${isTai ? '📈 TÀI' : '📉 XỈU'}`,
                 `  ${buildBar(total)}`,
                 '```',
-                bonusLabel    ? `> 🎁 **${bonusLabel}**`     : null,
-                newStreakLine  ? `> ${newStreakLine}` : null,
+                special?.label   ? `> 🎁 **${special.label}**` : null,
+                newStreakLine     ? `> ${newStreakLine}`         : null,
             ].filter(Boolean).join('\n'))
             .addFields(
-                { name: '🎯 Lựa chọn',   value: userChoice === 'tai' ? '📈 TÀI' : '📉 XỈU',          inline: true },
-                { name: '🎲 Kết quả',    value: `${isTai ? '📈' : '📉'} **${resultText}**`,            inline: true },
-                { name: won ? '💰 Lãi' : '💸 Lỗ', value: `${profit >= 0 ? '+' : ''}${profit.toLocaleString()} xu`, inline: true },
-                { name: '🔢 Xúc xắc',   value: `${d1} + ${d2} + ${d3} = **${total}**`,                inline: true },
-                { name: '📊 Cược / Nhận',value: `${bet.toLocaleString()} → ${won ? winAmount.toLocaleString() : '0'} xu`, inline: true },
-                { name: '💳 Số dư',      value: `**${newBalance.toLocaleString()}** xu`,                inline: true },
+                { name: '🎯 Lựa chọn',    value: userChoice === 'tai' ? '📈 TÀI' : '📉 XỈU',                           inline: true },
+                { name: '🎲 Kết quả',     value: `${isTai ? '📈' : '📉'} **${resultText}**`,                             inline: true },
+                { name: won ? '💰 Lãi' : '💸 Lỗ', value: `${profit >= 0 ? '+' : ''}${profit.toLocaleString()} xu`,      inline: true },
+                { name: '🔢 Xúc xắc',    value: `${DICE_FACES[d1]} **${d1}**  ${DICE_FACES[d2]} **${d2}**  ${DICE_FACES[d3]} **${d3}** = **${total}**`, inline: false },
+                { name: '📊 Cược / Nhận', value: `${bet.toLocaleString()} xu → **${won ? winAmount.toLocaleString() : '0'} xu**`, inline: true },
+                { name: '💳 Số dư',       value: `**${newBalance.toLocaleString()}** xu`,                                 inline: true },
             )
             .setFooter({
                 text: `${message.author.username} • Hyui Casino${special?.triple ? ' • 🎊 JACKPOT!' : ''}`,
@@ -235,7 +220,7 @@ module.exports = {
             })
             .setTimestamp();
 
-        // Button chơi lại
+        // Buttons chơi lại
         const replayRow = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setCustomId(`tx_replay_${userId}_${bet}_${userChoice}`)
@@ -254,7 +239,7 @@ module.exports = {
 
         await reply.edit({ embeds: [resultEmbed], components: [replayRow] });
 
-        // Collector button
+        // Collector buttons
         const collector = reply.createMessageComponentCollector({
             filter: i => i.user.id === userId,
             time: 30000,
@@ -266,7 +251,7 @@ module.exports = {
             collector.stop();
             let newBet    = bet;
             let newChoice = userChoice;
-            if (i.customId.startsWith('tx_double')) newBet = Math.min(bet * 2, 50000);
+            if (i.customId.startsWith('tx_double')) newBet    = Math.min(bet * 2, 50000);
             if (i.customId.startsWith('tx_switch')) newChoice = userChoice === 'tai' ? 'xiu' : 'tai';
             await this.execute(message, [newBet.toString(), newChoice], client);
         });
