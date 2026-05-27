@@ -7,19 +7,15 @@ module.exports = {
     description: '🔊 Cho bot rời voice chat',
 
     async execute(message, args, client) {
+        // 👉 Kiểm tra kết nối voice hiện tại
         const connection = getVoiceConnection(message.guild.id);
         
         if (!connection) {
             return message.reply('❌ Bot không ở trong voice channel nào!');
         }
 
-        // Kiểm tra người dùng có trong cùng voice không (tùy chọn)
-        const userVoice = message.member.voice.channel;
-        if (!userVoice) {
-            // Vẫn cho rời nếu người dùng không trong voice
-        }
-
         try {
+            // Hủy kết nối
             connection.destroy();
             
             const embed = new (require('discord.js').EmbedBuilder)()
